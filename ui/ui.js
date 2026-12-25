@@ -34,7 +34,8 @@ const insert=x=>go(x.chain?x.ids:[x.id]),insertQ=()=>go(queue.map(x=>x.id),()=>{
 function settings(on){$('set').hidden=!on;$('find').hidden=on;$('gear').setAttribute('aria-pressed',on);$('keys').style.visibility=on?'hidden':'';tray();if(on)fill();else $('q').focus()}
 function fill(){$('axs').textContent=S.trusted?'Liberada':'Necessária para inserir plugins no Logic';$('perm').hidden=S.trusted;$('key').textContent=pretty(S.cfg.shortcut);$('var').value=S.cfg.variant;
   $('syn').textContent=S.cfg.synced?`${S.cfg.synced} plugins lidos do menu do Logic`:'Lê o menu do Logic para a lista ficar idêntica. Selecione uma faixa antes';$('cnt').textContent=`${S.found} Audio Units encontrados`;$('login').setAttribute('aria-checked',!!S.login)}
-const load=s=>{S=s;fill();find()};
+const load=s=>{const cur=view[sel]&&view[sel].id,moved=sel>0||$('q').value;S=s;fill();find();const i=moved?view.findIndex(x=>x.id===cur):-1;if(i>=0){sel=i;mark()}
+  if(s.scanning&&!s.found)say('Procurando seus plugins. Na primeira vez pode demorar um pouco.');else if(/^Procurando seus/.test($('msg').textContent))say('')};
 $('q').oninput=()=>{say('');sel=0;settings(false);find()};$('gear').onclick=()=>settings($('set').hidden);
 $('cf').onsubmit=async e=>{e.preventDefault();try{S.cfg.chains=await call('chain',$('cn').value,queue.map(x=>x.id));say(`Cadeia "${$('cn').value.trim()}" salva.`,'ok');$('cn').value='';queue=[];tray();find();$('q').focus()}catch(x){}};$('ins').onclick=insertQ;
 $('perm').onclick=()=>call('perm');$('var').onchange=()=>call('variant',$('var').value);
@@ -59,7 +60,7 @@ addEventListener('keydown',async e=>{
   else if(e.key==='Tab'){e.preventDefault();const i=TABS.findIndex(t=>t[0]===tab);tab=TABS[(i+(e.shiftKey?TABS.length-1:1))%TABS.length][0];sel=0;tabs();find()}
 },true);
 mp.on((k,v)=>{if(k==='show'){S.trusted=v.trusted;if($('set').hidden){$('q').focus();$('q').select()}fill();if(!v.trusted&&!$('msg').textContent)say('Falta liberar a Acessibilidade: abra os ajustes à direita da busca.','bad');else if(v.trusted&&/Acessibilidade/.test($('msg').textContent))say('')}if(k==='settings')settings(true)});
-const NEWS='Corrigido o menu de plugins do Logic que não abria ao inserir com ⌘↵: o app espera você soltar as teclas.\nSe o menu não abrir, o app tenta outros caminhos, incluindo a busca do Logic 11.1 ou mais novo.\nA janela de um plugin aberto não atrapalha mais o próximo da cadeia.\nO app avisa quando há versão nova e se atualiza por dentro.';
+const NEWS='A tela principal abre na hora. A procura por plugins novos acontece em segundo plano.\nO app espera você soltar as teclas antes de abrir o menu do Logic.';
 let U={state:'idle'},later='';
 function updDraw(u){U=u;const show=['available','downloading','ready','needinstall'].includes(u.state)||u.retry;
   $('ver').textContent=`Versão ${S.version||''}`+({uptodate:', em dia',error:', não consegui procurar agora'}[u.state]||(show&&u.version?`, nova ${u.version} disponível`:''));
@@ -71,5 +72,5 @@ $('updX').onclick=()=>{later=U.version+U.state;$('upd').hidden=true;$('q').focus
 const news=(v,n)=>{$('newsT').textContent='Novidades da versão '+v;$('newsL').replaceChildren(...n.split('\n').filter(Boolean).map(x=>el('li',{textContent:x})));$('news').hidden=false;$('newsOk').focus()};
 $('updN').onclick=()=>news(U.version,U.notes);$('newsOk').onclick=()=>{$('news').hidden=true;$('q').focus()};
 $('chk').onclick=async()=>{$('chk').disabled=true;later='';try{updDraw(await call('updCheck'))}catch(e){}$('chk').disabled=false};
-mp.on((k,v)=>{if(k==='upd')updDraw(v)});
+mp.on((k,v)=>{if(k==='upd')updDraw(v);if(k==='list'){load(v);updDraw(U)}});
 tabs();$('q').focus();call('state').then(async s=>{load(s);await call('ready');updDraw(await call('updState'));if(s.seen!==s.version){news(s.version,NEWS);call('seen')}});

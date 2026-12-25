@@ -1,0 +1,6 @@
+// a tela precisa abrir rápido mesmo com o auval lento
+const {_electron}=require('playwright-core'),fs=require('fs'),path=require('path'),assert=require('assert');
+(async()=>{fs.rmSync('/tmp/mpst',{recursive:true,force:true});fs.writeFileSync('/tmp/slow','#!/bin/sh\nsleep 6\ncat '+__dirname+'/auval.txt\n',{mode:0o755});
+ for(const n of['primeira','segunda']){const t=Date.now(),a=await _electron.launch({args:['--no-sandbox','--user-data-dir=/tmp/mpst',path.join(__dirname,'..')],env:{...process.env,MP_AUVAL:'/tmp/slow',MP_NOUPD:'1'},executablePath:require('electron')}),w=await a.firstWindow();await w.waitForSelector('.it');const d=Date.now()-t,has=()=>w.evaluate("S.list.some(x=>x.name==='Serum')");console.log(n,d+' ms',await w.textContent('#msg'));assert(d<5000);assert.equal(await has(),n==='segunda');
+  if(n==='primeira'){await w.click('#newsOk');await w.fill('#q','compressor');await w.press('#q','ArrowDown');const sel=await w.evaluate('view[sel].id');for(let i=0;i<100&&!(await has());i++)await new Promise(r=>setTimeout(r,100));assert(await has());assert.equal(await w.evaluate('view[sel].id'),sel);assert.equal(await w.textContent('#msg'),'')}await a.close()}
+ console.log('abertura ok')})().catch(e=>{console.error(e);process.exit(1)});

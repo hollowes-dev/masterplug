@@ -38,5 +38,5 @@ function build(aus,menu){const m=new Map(),by=new Map();
     if(hit){if(!hit.path)hit.path=p}else add({kind:'audio',name,maker,native:!au,type:typeOf(name,'audio'),path:p})}
   return[...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt',{sensitivity:'base'}))}
 async function scan(menu){let a=[],err='';try{a=parse(await run(process.env.MP_AUVAL||'/usr/bin/auval',['-a'],60000))}catch(e){err=e.message}
-  if(!a.length)a=await folders();return{list:build(a,menu),found:a.length,err}}
+  if(!a.length)a=await folders();return{list:build(a.map(x=>({...x})),menu),found:a.length,err,aus:a}}
 module.exports={scan,parse,build,norm,run,typeOf};
