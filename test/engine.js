@@ -16,6 +16,10 @@ t('sem resposta ao pedido: clica',()=>assert.match(go([Q],'semPress').log,/^cliq
 t('menu não abre',()=>assert.equal(go([Q],'semMenu').r[0].st,'nomenu'));
 t('submenu sob demanda',()=>assert(go([Q],'lazy').r[0].ok));
 t('plugin pesado',()=>assert(go([Q],'lento').r[0].ok));
-t('espanhol',()=>assert(go([Q],'es').r[0].ok));
+t('espanhol e português',()=>{for(const x of['es','pt'])assert(go([Q,C],x).r[1].ok,x)});
 t('fechado, negado, sem inspector',()=>{for(const [m,s] of[['fechado','nologic'],['negado','denied'],['semInsp','noinspector']])assert.equal(go([Q],m).r[0].st,s)});
+t('menu pendurado em um ancestral',()=>assert(go([Q,C],'anc').r[1].ok));
+t('nunca aperta o botão de 1 px',()=>{for(const i of['','EQ','EQ,Comp'])assert(!/FIO/.test(go([Q],'',i).log))});
+t('canal cheio com botão baixo no fim: usa',()=>assert.equal(go([Q],'toco','a,b,c,d').log,'[4:FF Pro-Q 3/Mono]'));
+t('botão baixo não passa na frente do slot normal',()=>assert.equal(go([Q],'toco','a').log,'[1:FF Pro-Q 3/Mono]'));
 console.log(n+' testes do motor');

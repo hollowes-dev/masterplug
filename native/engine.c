@@ -9,14 +9,18 @@
 #include "ax.h"
 #define MAXK 1500
 typedef struct {El el;Box b;int empty;char name[160];El box;} Slot;
-static regex_t RE[3],INSP,BYP,AU,SKIP;
+static regex_t RE[3],HELP[3],INSP,BYP,AU,SKIP;
 static void rx(regex_t *r,const char *s){if(regcomp(r,s,REG_EXTENDED|REG_ICASE|REG_NOSUB)){fprintf(stderr,"regex\n");exit(3);}}
 static int is(regex_t *r,const char *s){return regexec(r,s,0,0,0)==0;}
 static void init(void){
-  rx(&RE[0],"^ *(audio[ -]?(plug-?in|fx|effe[ck]te?|effet)s?|(plug-?in|m(o|ó)dulo|efecto|effet) (de )?audio) *$");
-  rx(&RE[1],"^ *(instrument(o|en)?|software instrument|instrument plug-?in|plug-?in d.instrument|input) *$");
-  rx(&RE[2],"^ *(midi[ -]?(plug-?in|fx|effe[ck]te?|effet)s?|(plug-?in|m(o|ó)dulo|efecto|effet) (de )?midi) *$");
-  rx(&INSP,"^ *(inspe[ck]t(or|eur)|informationen|informaci(o|ó)n) *$");rx(&BYP,"bypass|omitir|ignor|umgeh");
+  // rótulos lidos dos idiomas do Logic 12 e 13 (inclui português)
+  rx(&RE[0],"^ *((a|á)udio[ -]?(plug-?in|fx|effe[ck]te?|effet)s?|(plug-?in|m(o|ó)dulo|module|efecto|effet|efeito) (de )?(a|á)udio) *$");
+  rx(&RE[1],"^ *(instrument(o|en)?|software instrument|instrument plug-?in|plug-?in d.instrument|plug-?in de instrumento|input) *$");
+  rx(&RE[2],"^ *(midi[ -]?(plug-?in|fx|effe[ck]te?|effet)s?|(plug-?in|m(o|ó)dulo|module|efecto|effet|efeito) (de )?midi) *$");
+  rx(&HELP[0],"^ *(audio effect slot|audioeffekt-slot|ranura de efectos de audio|slot d.{1,3}effet audio|slot de efeitos? de (a|á)udio)");
+  rx(&HELP[1],"^ *(instrument slot|instrument-slot|ranura de instrumento|slot d.{1,3}instrument|slot de instrumento)");
+  rx(&HELP[2],"^ *(midi effect slot|midi-effekt-slot|ranura de efectos midi|slot d.{1,3}effet midi|slot de efeitos? midi)");
+  rx(&INSP,"^ *(inspe[ck]?t(or|eur)|ispettore|informationen|infofenster|informaci(o|ó)n) *$");rx(&BYP,"bypass|omitir|ignor|umgeh|inactif|desactivar|desativar");
   rx(&AU,"^ *(audio[ -]units?|au )");rx(&SKIP,"^ *(recent|zuletzt|r(é)cent|no plug|sin plug|search)");}
 static int has(const char *s,const char *l){return strstr(s,l)!=0;}
 static int boxy(const char *r){return has(r,"Group")||has(r,"Split")||has(r,"Layout")||has(r,"Scroll")||has(r,"List")||has(r,"Unknown")||has(r,"Row")||has(r,"Cell");}
@@ -27,15 +31,25 @@ static void norm(const char *s,char *o,int n){static const char L1[]="aaaaaaacee
   o[k]=0;}
 static void esc(const char *s){putchar('"');for(;*s;s++){unsigned char c=*s;if(c=='"'||c=='\\')printf("\\%c",c);else if(c<32)printf("\\u%04x",c);else putchar(c);}putchar('"');}
 
+static int openInsp(void){static El q[200],k[MAXK];static int d[200];int h=0,t=ax_windows(q,40),n=0;for(int i=0;i<t;i++)d[i]=0;char r[64],s[160];
+  while(h<t&&n++<60){El e=q[h];int dd=d[h++],c=ax_kids(e,k,MAXK);for(int i=0;i<c;i++){ax_str(k[i],"AXRole",r,64);
+      if(has(r,"CheckBox")&&((ax_str(k[i],"AXDescription",s,160)&&is(&INSP,s))||(ax_str(k[i],"AXTitle",s,160)&&is(&INSP,s)))){if(ax_num(k[i],"AXValue")!=0)return 0;ax_press(k[i]);return 1;}
+      if(dd<3&&t<200&&(has(r,"Group")||has(r,"Toolbar")||has(r,"Split"))){q[t]=k[i];d[t++]=dd+1;}}}
+  return 0;}
 static int inspector(El *out){static El q[800],k[MAXK];static int d[800];int h=0,t=ax_windows(q,40),n=0;for(int i=0;i<t;i++)d[i]=0;
   while(h<t&&n++<160){El e=q[h];int dd=d[h++],c=ax_kids(e,k,MAXK);char r[64],s[160];
     for(int i=0;i<c;i++){ax_str(k[i],"AXRole",r,64);if(!boxy(r))continue;if(ax_str(k[i],"AXDescription",s,160)&&is(&INSP,s)){*out=k[i];return 1;}
       if(dd<4&&t<800){q[t]=k[i];d[t++]=dd+1;}}}
   return 0;}
-static int bypass(El g){El k[60];int c=ax_kids(g,k,60);char s[160];for(int i=0;i<c;i++)if((ax_str(k[i],"AXDescription",s,160)&&is(&BYP,s))||(ax_str(k[i],"AXTitle",s,160)&&is(&BYP,s)))return 1;return 0;}
-static int grab(El e,int kind,Slot *o,int n,El *k,int c){int m=0;char r[64],s[160];
-  for(int i=0;i<c&&m<n;i++){ax_str(k[i],"AXRole",r,64);if(!slotty(r))continue;ax_str(k[i],"AXDescription",s,160);int em=is(&RE[kind],s);
-    if(!em&&!(has(r,"Group")&&bypass(k[i])))continue;Slot *z=&o[m];if(!ax_box(k[i],&z->b))continue;z->el=k[i];z->empty=em;z->box=e;snprintf(z->name,160,"%s",s);m++;}
+// plugin ocupado: grupo com bypass, ou com uma caixa de marcar e dois botões (não depende do idioma)
+static int bypass(El g){El k[60];int c=ax_kids(g,k,60),box=0,bt=0;char s[160];for(int i=0;i<c;i++){if((ax_str(k[i],"AXDescription",s,160)&&is(&BYP,s))||(ax_str(k[i],"AXTitle",s,160)&&is(&BYP,s)))return 1;
+    ax_str(k[i],"AXRole",s,160);box+=!strcmp(s,"AXCheckBox");bt+=!strcmp(s,"AXButton");}return box&&bt>1;}
+// O Logic desenha um botão de 1 px acima de cada plugin com o mesmo rótulo de um slot vazio, e às vezes um botão baixo (9 a 11 px) no fim.
+// O de 1 px nunca serve; o baixo só serve quando não há slot de altura normal.
+static int grab(El e,int kind,Slot *o,int n,El *k,int c){int m=0;char r[64],s[200];
+  for(int i=0;i<c&&m<n;i++){ax_str(k[i],"AXRole",r,64);if(!slotty(r))continue;int d=ax_str(k[i],"AXDescription",s,200),em=d&&is(&RE[kind],s);
+    int group=has(r,"Group");if(group&&bypass(k[i]))em=0;else if(!em){char h[200];if(group||!ax_str(k[i],"AXHelp",h,200)||!is(&HELP[kind],h))continue;em=1;}
+    Slot *z=&o[m];if(!ax_box(k[i],&z->b)||z->b.h<6)continue;z->el=k[i];z->empty=em?(z->b.h<12?2:1):0;z->box=e;snprintf(z->name,160,"%s",s);m++;}
   return m;}
 static int cmp(const void*a,const void*b){double x=((Slot*)a)->b.y-((Slot*)b)->b.y;return x<0?-1:x>0;}
 // só o canal mais à esquerda (a faixa selecionada), de cima para baixo
@@ -44,20 +58,26 @@ static int slots(El root,int kind,Slot *o,int max){static El q[900],k[MAXK];stat
   while(h<t&&n++<220){El e=q[h];int dd=d[h++],c=ax_kids(e,k,MAXK);int g=grab(e,kind,o+m,max-m,k,c);if(g){m+=g;continue;}
     if(dd<8)for(int i=0;i<c&&t<900;i++){ax_str(k[i],"AXRole",r,64);if(boxy(r)){q[t]=k[i];d[t++]=dd+1;}}}
   return left(o,m);}
-// primeiro slot livre depois do último plugin
-static int pick(Slot *l,int n){int i=n-1;while(i>=0&&!l[i].empty)i--;if(i<0)return -1;while(i>0&&l[i-1].empty)i--;return i;}
+// primeiro slot livre depois do último plugin; o botão baixo do fim só entra quando não sobra outro
+static int pick(Slot *l,int n){for(int lo=1;lo<=2;lo++){int i=n-1;while(i>=0&&l[i].empty!=lo)i--;if(i<0)continue;if(lo==1)while(i>0&&l[i-1].empty==1)i--;return i;}return -1;}
 
 static int isMenu(El e){char r[64];return e&&ax_str(e,"AXRole",r,64)&&!strcmp(r,"AXMenu");}
 static El subOf(El e){El k[200];int c=ax_kids(e,k,200);for(int i=0;i<c;i++)if(isMenu(k[i]))return k[i];return 0;}
-static El climb(El e){El m=0;for(int i=0;i<12&&e;i++){if(isMenu(e))m=e;e=ax_parent(e);}return m;}
 static int filled(El m){El k[2];return m&&ax_kids(m,k,2)>0;}
-static El findMenu(Slot *s){El m=ax_opened();if(m){El c=climb(m);if(filled(c))return c;if(filled(m))return m;}
-  if(filled(m=subOf(s->el)))return m;if(filled(m=subOf(ax_app())))return m;if(filled(m=climb(ax_focus())))return m;
-  if(filled(m=climb(ax_at(s->b.x+s->b.w/2,s->b.y+s->b.h/2))))return m;return 0;}
+// é o menu de plugins? (um canal tem dezenas de outros menus)
+static void title(El e,char *s,int n){if(!ax_str(e,"AXTitle",s,n))s[0]=0;}
+static int kindNow;
+static int root(El m){static El k[MAXK];if(!isMenu(m))return 0;int c=ax_kids(m,k,MAXK),subs=0;char t[200];for(int i=0;i<c;i++){title(k[i],t,200);if(is(&AU,t))return 1;}
+  if(kindNow==0||c<3)return 0;for(int i=0;i<c;i++)subs+=subOf(k[i])!=0;return subs>2;}
+static El under(El e){static El k[MAXK];int c=ax_kids(e,k,MAXK);for(int i=0;i<c;i++)if(root(k[i]))return k[i];return 0;}
+// o menu fica pendurado no slot ou em um dos seus ancestrais
+static El findMenu(Slot *s){El m;El e=s->el;for(int i=0;i<8&&e;i++){if((m=under(e)))return m;e=ax_parent(e);}
+  if((m=under(ax_app())))return m;El o=ax_opened();for(int i=0;i<12&&o;i++){if(root(o))return o;o=ax_parent(o);}
+  o=ax_focus();for(int i=0;i<12&&o;i++){if(root(o))return o;o=ax_parent(o);}
+  o=ax_at(s->b.x+s->b.w/2,s->b.y+s->b.h/2);for(int i=0;i<12&&o;i++){if(root(o))return o;o=ax_parent(o);}return 0;}
 static El waitMenu(Slot *s,int ms){double t=ax_ms();do{El m=findMenu(s);if(m)return m;ax_wait(8);}while(ax_ms()-t<ms);return 0;}
 static int items(El m,El *k,int max){return ax_kids(m,k,max);}
 static El sub(El it){El m=subOf(it);if(!m)return 0;if(filled(m))return m;Box b;if(ax_box(it,&b))ax_hover(b.x+12,b.y+b.h/2);for(int i=0;i<60;i++){ax_wait(10);if(filled(m)||filled(m=subOf(it)))return m;if(!m)return 0;}return 0;}
-static void title(El e,char *s,int n){if(!ax_str(e,"AXTitle",s,n))s[0]=0;}
 static char want[160],maker[160];
 static int score(const char *t){char n[200],a[400];norm(t,n,200);if(!*n)return 0;if(!strcmp(n,want))return 9;
   if(*maker){snprintf(a,400,"%s%s",maker,want);if(!strcmp(n,a))return 8;snprintf(a,400,"%s%s",want,maker);if(!strcmp(n,a))return 8;snprintf(a,400,"%s%s",maker,n);if(!strcmp(a,want))return 8;}
@@ -88,7 +108,8 @@ static int used(Slot *l,int n){int u=0;for(int i=0;i<n;i++)u+=!l[i].empty;return
 
 static int insert(int i,char **f,El *insp){static Slot l[200],a[200];static El k[MAXK];int kind=!strcmp(f[0],"inst")?1:!strcmp(f[0],"midi")?2:0;T=ax_ms();
   norm(f[2],want,160);norm(f[3],maker,160);
-  if(!*insp&&!inspector(insp))return stop(i,"noinspector");
+  kindNow=kind;
+  if(!*insp&&!inspector(insp)){if(openInsp())for(int w=0;w<60&&!inspector(insp);w++)ax_wait(25);if(!*insp)return stop(i,"noinspector");}
   int n=slots(*insp,kind,l,200);if(!n){if(!inspector(insp))return stop(i,"noinspector");n=slots(*insp,kind,l,200);}
   if(!n)return stop(i,"nostrip");
   Box ib;if(ax_box(*insp,&ib)&&ib.w>100&&l[0].b.x>ib.x+ib.w/2)return stop(i,"full");
@@ -109,10 +130,21 @@ static int insert(int i,char **f,El *insp){static Slot l[200],a[200];static El k
   head(i,"ok");printf(",\"ok\":%s,\"menu\":%d,\"busca\":%d,\"carga\":%d,\"nw\":",ok?"true":"false",(int)(t2-tm),(int)(t3-t2),(int)(ax_ms()-t4));esc(nw);printf(",\"path\":[");
   for(int j=0;j<PN;j++){if(j)putchar(',');esc(P[j]);}printf("]}\n");fflush(stdout);return !ok;}
 
+// retrato do canal e do menu, sem inserir nada
+static void dump(void){El in=0;static El q[900],k[MAXK];static int d[900];char r[64],s[160],t[160],h[160];int H=0,T2=1,n=0;
+  if(!inspector(&in)){printf("sem inspector\n");int c=ax_windows(k,40);for(int i=0;i<c;i++){title(k[i],t,160);printf("janela %s\n",t);El g[200];int m=ax_kids(k[i],g,200);for(int j=0;j<m;j++){ax_str(g[j],"AXRole",r,64);ax_str(g[j],"AXDescription",s,160);printf("  %s | %s\n",r,s);}}return;}
+  q[0]=in;d[0]=0;while(H<T2&&n<400){El e=q[H];int dd=d[H++],c=ax_kids(e,k,MAXK);printf("nivel %d, %d itens\n",dd,c);
+    for(int i=0;i<c&&n<400;i++,n++){Box b={0,0,0,0};ax_str(k[i],"AXRole",r,64);ax_str(k[i],"AXDescription",s,160);title(k[i],t,160);ax_str(k[i],"AXHelp",h,40);ax_box(k[i],&b);printf("  %s | %s | %s | %s | %.0f,%.0f %.0fx%.0f\n",r,s,t,h,b.x,b.y,b.w,b.h);if(dd<8&&T2<900&&boxy(r)){q[T2]=k[i];d[T2++]=dd+1;}}}
+  static Slot l[200];n=slots(in,0,l,200);int p=pick(l,n);printf("slots %d, escolhido %d\n",n,p);if(p<0)return;
+  ax_front();double a=ax_ms();ax_clear();ax_press(l[p].el);El m=waitMenu(&l[p],2500);printf("menu %s em %d ms\n",m?"lido":"NAO lido",(int)(ax_ms()-a));
+  El e=l[p].el;for(int i=0;i<8&&e;i++){int c=ax_kids(e,k,MAXK),w=0;for(int j=0;j<c;j++)w+=isMenu(k[j]);ax_str(e,"AXRole",r,64);printf("  acima %d: %s, %d filhos, %d menus\n",i,r,c,w);e=ax_parent(e);}
+  if(m){int c=ax_kids(m,k,MAXK);for(int i=0;i<c;i++){title(k[i],t,160);printf("  item %s%s\n",t,subOf(k[i])?" >":"");}}closeMenu(m);}
+
 int main(int argc,char **argv){init();
   if(argc>1&&!strcmp(argv[1],"ping")){puts("{\"st\":\"pong\"}");return 0;}
   int r=ax_open();
   if(argc>1&&!strcmp(argv[1],"probe")){printf("{\"st\":\"%s\"}\n",r==APP_OK?"ok":r==APP_NONE?"nologic":"denied");return 0;}
+  if(argc>1&&!strcmp(argv[1],"dump")){if(r!=APP_OK)printf("%s\n",r==APP_NONE?"logic fechado":"sem permissao");else dump();return 0;}
   T=ax_ms();if(r!=APP_OK){stop(0,r==APP_NONE?"nologic":"denied");return 0;}
   ax_front();char line[2048];El insp=0;int i=0;
   while(fgets(line,sizeof line,stdin)){line[strcspn(line,"\r\n")]=0;char *f[5];char *p=line;for(int j=0;j<5;j++){f[j]=p?p:(char*)"";if(p){char *t=strchr(p,'\t');if(t)*t++=0;p=t;}}

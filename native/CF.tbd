@@ -4,5 +4,5 @@ targets: [ x86_64-macos, arm64-macos ]
 install-name: '/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation'
 exports:
   - targets: [ x86_64-macos, arm64-macos ]
-    symbols: [ _CFStringCreateWithCString, _CFStringGetCString, _CFGetTypeID, _CFStringGetTypeID, _CFArrayGetTypeID, _CFRetain, _CFRelease, _CFEqual, _CFArrayGetCount, _CFArrayGetValueAtIndex, _CFRunLoopGetCurrent, _CFRunLoopAddSource, _CFRunLoopRunInMode, _kCFRunLoopDefaultMode, _kCFBooleanTrue ]
+    symbols: [ _CFStringCreateWithCString, _CFStringGetCString, _CFGetTypeID, _CFStringGetTypeID, _CFArrayGetTypeID, _CFRetain, _CFRelease, _CFEqual, _CFArrayGetCount, _CFArrayGetValueAtIndex, _CFNumberGetTypeID, _CFBooleanGetTypeID, _CFBooleanGetValue, _CFNumberGetValue, _CFRunLoopGetCurrent, _CFRunLoopAddSource, _CFRunLoopRunInMode, _kCFRunLoopDefaultMode, _kCFBooleanTrue ]
 ...

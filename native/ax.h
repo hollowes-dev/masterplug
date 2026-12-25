@@ -11,6 +11,7 @@ int  ax_str(El e,const char *attr,char *buf,int n); // 1 se havia texto
 int  ax_box(El e,Box *b);
 int  ax_press(El e);                             // não espera a resposta do Logic
 El   ax_app(void); El ax_focus(void); El ax_parent(El e); El ax_at(double x,double y);
+int  ax_num(El e,const char *attr);              // número ou booleano; -1 se não houver
 El   ax_opened(void);                            // último menu que o Logic avisou ter aberto
 void ax_clear(void);
 int  ax_same(El a,El b);

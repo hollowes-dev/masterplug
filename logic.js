@@ -27,7 +27,7 @@ const slots=(root,kind)=>{const q=[[root,0,[]]],found=[],seen=[];let n=0;
     // canal cheio também conta: senão o plugin iria para o canal vizinho (a saída)
     const l=[];k.forEach((x,i)=>{const role=S(r[i]),e=/Button|Group|PopUp/.test(role)&&EMPTY[kind].test(S(ds[i]));
       const used=!e&&/Group/.test(role)&&/bypass|omitir|ignor|umgeh/i.test(bulk(x,'description').concat(bulk(x,'title')).join('|'));
-      if(!e&&!used)return;const b=box(x);if(b)l.push({el:x,b,empty:e,name:S(ds[i]),anc:[el,...anc]})});
+      if(!e&&!used)return;const b=box(x);if(b&&b.h>=6)l.push({el:x,b,empty:e,name:S(ds[i]),anc:[el,...anc]})});
     if(l.length){found.push(...l);continue}
     ds.forEach(x=>{if(x&&seen.length<40&&!seen.includes(x))seen.push(x)});
     if(d<8)k.forEach((x,i)=>{if(/Group|Split|Layout|Scroll|List|Unknown|Row|Cell/.test(S(r[i])))q.push([x,d+1,[el,...anc]])})}

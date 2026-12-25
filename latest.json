@@ -1,7 +1,7 @@
 {
- "version": "1.2.0",
+ "version": "1.2.1",
  "shell": 1,
- "notes": "Inserção muito mais rápida, com um motor nativo no lugar do AppleScript.\nTela nova para liberar a permissão, já no formato do macOS 27.3.\nO app não apaga mais a própria permissão ao clicar em Liberar.",
- "file": "master-plug-1.2.0.json.gz",
- "sha256": "e4cfaa5e00e13a272e162838442a8b1bc0244a48d6f360e992328a679af23c42"
+ "notes": "Corrigida a inserção: o app apertava um botão invisível do Logic em vez do slot vazio.\nReconhece o Logic em português.\nSe algo falhar, a resposta é rápida e há um botão para copiar o diagnóstico.",
+ "file": "master-plug-1.2.1.json.gz",
+ "sha256": "a45c9ec12a97f79392e2c991008ae819df51e0ce47e7e6dbc00f1a76cc3b6b41"
 }

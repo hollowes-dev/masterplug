@@ -9,7 +9,7 @@ typedef const void *CF;typedef long Idx;typedef struct{double x,y;}Pt;typedef un
 extern CF CFStringCreateWithCString(CF,const char*,uint32_t);extern B CFStringGetCString(CF,char*,Idx,uint32_t);
 extern unsigned long CFGetTypeID(CF),CFStringGetTypeID(void),CFArrayGetTypeID(void);extern CF CFRetain(CF);extern void CFRelease(CF);extern B CFEqual(CF,CF);
 extern Idx CFArrayGetCount(CF);extern CF CFArrayGetValueAtIndex(CF,Idx);
-extern CF CFRunLoopGetCurrent(void);extern void CFRunLoopAddSource(CF,CF,CF);extern int32_t CFRunLoopRunInMode(CF,double,B);
+extern unsigned long CFNumberGetTypeID(void),CFBooleanGetTypeID(void);extern B CFBooleanGetValue(CF),CFNumberGetValue(CF,Idx,void*);extern CF CFRunLoopGetCurrent(void);extern void CFRunLoopAddSource(CF,CF,CF);extern int32_t CFRunLoopRunInMode(CF,double,B);
 extern const CF kCFRunLoopDefaultMode,kCFBooleanTrue;
 extern CF AXUIElementCreateApplication(int),AXUIElementCreateSystemWide(void);extern int32_t AXUIElementCopyAttributeValue(CF,CF,CF*);
 extern int32_t AXUIElementSetAttributeValue(CF,CF,CF),AXUIElementPerformAction(CF,CF),AXUIElementSetMessagingTimeout(CF,float),AXUIElementCopyElementAtPosition(CF,float,float,CF*);
@@ -31,6 +31,7 @@ static int arr(CF v,El *o,int m){if(!v)return 0;if(CFGetTypeID(v)!=CFArrayGetTyp
 int ax_kids(El e,El *o,int m){return arr(get(e,"AXChildren"),o,m);}
 int ax_windows(El *o,int m){return arr(get(app,"AXWindows"),o,m);}
 int ax_str(El e,const char *a,char *b,int n){b[0]=0;CF v=get(e,a);if(!v)return 0;int ok=CFGetTypeID(v)==CFStringGetTypeID()&&CFStringGetCString(v,b,n,U8);if(!ok)b[0]=0;CFRelease(v);return ok&&b[0];}
+int ax_num(El e,const char *a){CF v=get(e,a);int r=-1;if(!v)return -1;if(CFGetTypeID(v)==CFBooleanGetTypeID())r=CFBooleanGetValue(v);else if(CFGetTypeID(v)==CFNumberGetTypeID())CFNumberGetValue(v,9,&r);CFRelease(v);return r;}
 int ax_box(El e,Box *b){Pt p,s;CF a=get(e,"AXPosition"),c=get(e,"AXSize");int ok=a&&c&&AXValueGetValue(a,1,&p)&&AXValueGetValue(c,2,&s);if(a)CFRelease(a);if(c)CFRelease(c);if(ok){b->x=p.x;b->y=p.y;b->w=s.x;b->h=s.y;}return ok;}
 int ax_press(El e){AXUIElementSetMessagingTimeout(e,0.05f);int r=AXUIElementPerformAction(e,S("AXPress"));AXUIElementSetMessagingTimeout(e,0);return r;}
 El ax_app(void){return app;}El ax_focus(void){return get(app,"AXFocusedUIElement");}El ax_parent(El e){return get(e,"AXParent");}

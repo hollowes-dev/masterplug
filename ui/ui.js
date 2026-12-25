@@ -3,7 +3,7 @@ const TABS=[['all','Todos'],['audio','Efeitos'],['inst','Instrumentos'],['midi',
 let S={list:[],cfg:{favs:[],uses:{},chains:[]}},tab='all',sel=0,view=[],queue=[],rec=false,working=false;
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),tight=s=>fold(s).replace(/[^a-z0-9]/g,'');
 const pretty=s=>s.replace('Control','⌃').replace('Alt','⌥').replace('Shift','⇧').replace('Command','⌘').replace(/\+/g,'');
-const say=(t,k)=>{$('msg').textContent=t||'';$('msg').className=k||'';$('keys').hidden=!!t};
+const say=(t,k)=>{$('msg').textContent=t||'';$('msg').className=k||'';$('keys').hidden=!!t;if(k!=='bad')$('cd').hidden=true};
 async function call(k,...a){const r=await mp.call(k,...a);if(r.err){say(r.err,'bad');throw new Error(r.err)}return r.ok}
 const subseq=(q,s)=>{let i=0;for(const c of s)if(c===q[i])i++;return i===q.length};
 function score(x,ts,all){let t=0;const n=fold(x.name),tn=tight(x.name),rest=fold((x.maker||(x.native?'logic apple':''))+' '+(x.type||''));
@@ -28,8 +28,9 @@ function tabs(){$('tabs').replaceChildren(...TABS.map(([k,n])=>{const b=el('butt
 function tray(){$('tray').hidden=!queue.length||!$('set').hidden;$('chips').replaceChildren(...queue.map((x,i)=>el('button',{className:'chip',type:'button',textContent:`${i+1}. ${x.name}`,title:'Tirar da cadeia',onclick:()=>{queue.splice(i,1);tray();$('q').focus()}})))}
 const push=x=>{const l=x.chain?x.ids.map(i=>S.list.find(y=>y.id===i)).filter(Boolean):[x];queue.push(...l);tray();$('q').select()};
 const fav=async x=>{if(x.chain)return;S.cfg.favs=await call('fav',x.id);find()},del=async x=>{S.cfg.chains=await call('unchain',x.name);find()};
+$('cd').onclick=async()=>{$('cd').disabled=true;try{await call('copyDiag');say('Copiado. Cole na conversa com o Claude.','ok')}catch(e){}$('cd').disabled=false};
 async function go(ids,after){if(working||!ids.length)return;working=true;say('');try{const r=await call('insert',ids);for(const i of ids)S.cfg.uses[i]=(S.cfg.uses[i]||0)+1;if(after)after();$('q').value='';sel=0;find();
-    if(r.unsure.length)say('Não consegui confirmar no Logic: '+r.unsure.join(', ')+'. Confira o canal.')}catch(e){}finally{working=false}}
+    if(r.unsure.length)say('Não consegui confirmar no Logic: '+r.unsure.join(', ')+'. Confira o canal.')}catch(e){$('cd').hidden=!$('perm2').hidden||/não está aberto/.test(e.message)}finally{working=false}}
 const insert=x=>go(x.chain?x.ids:[x.id]),insertQ=()=>go(queue.map(x=>x.id),()=>{queue=[];tray()});
 function settings(on){$('set').hidden=!on;$('find').hidden=on;$('gear').setAttribute('aria-pressed',on);$('keys').style.visibility=on?'hidden':'';tray();if(on)fill();else $('q').focus()}
 function fill(){$('axs').textContent=S.trusted?'Liberada':'Necessária para inserir os plugins';$('perm').hidden=S.trusted;$('key').textContent=pretty(S.cfg.shortcut);$('var').value=S.cfg.variant;
@@ -68,7 +69,7 @@ addEventListener('keydown',async e=>{
   else if(e.key==='Tab'){e.preventDefault();const i=TABS.findIndex(t=>t[0]===tab);tab=TABS[(i+(e.shiftKey?TABS.length-1:1))%TABS.length][0];sel=0;tabs();find()}
 },true);
 mp.on((k,v)=>{if(k==='show'){S.trusted=v.trusted;if($('set').hidden){$('q').focus();$('q').select()}fill();if(v.trusted&&!$('perm2').hidden)perm(false)}if(k==='perm')perm(true);if(k==='settings')settings(true)});
-const NEWS='Inserção muito mais rápida, com um motor nativo no lugar do AppleScript.\nTela nova para liberar a permissão, já no formato do macOS 27.3.\nO app não apaga mais a própria permissão ao clicar em Liberar.';
+const NEWS='Corrigida a inserção: o app apertava um botão invisível do Logic em vez do slot vazio.\nReconhece o Logic em português.\nSe algo falhar, a resposta é rápida e há um botão para copiar o diagnóstico.';
 let U={state:'idle'},later='';
 function updDraw(u){U=u;const show=['available','downloading','ready','needinstall'].includes(u.state)||u.retry;
   $('ver').textContent=`Versão ${S.version||''}`+({uptodate:', em dia',error:', não consegui procurar agora'}[u.state]||(show&&u.version?`, nova ${u.version} disponível`:''));

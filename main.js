@@ -1,5 +1,5 @@
-const {app,BrowserWindow,Tray,Menu,ipcMain,globalShortcut,systemPreferences,screen,shell,nativeImage}=require('electron');
-const {spawn}=require('child_process'),fs=require('fs'),path=require('path'),J=require('./logic'),C=require('./catalog');
+const {clipboard,app,BrowserWindow,Tray,Menu,ipcMain,globalShortcut,systemPreferences,screen,shell,nativeImage}=require('electron');
+const {spawn,execFile}=require('child_process'),fs=require('fs'),path=require('path'),J=require('./logic'),C=require('./catalog');
 const ID='br.masterlive.plug',MAC=process.platform==='darwin',DEF={shortcut:'Control+Alt+P',variant:'auto',favs:[],uses:{},chains:[],paths:{},menu:[],synced:0};
 let win,tray,busy=false,scanning=true,cat={list:[],found:0},c={...DEF};
 const file=()=>path.join(app.getPath('userData'),'config.json');
@@ -33,11 +33,12 @@ const NAME={audio:'efeito',inst:'instrumento',midi:'efeito MIDI'};
 const say=(r,x)=>({nologic:'O Logic não está aberto. Abra um projeto e tente de novo.',nofront:'Não consegui trazer o Logic para a frente.',
   noinspector:'Não encontrei o Inspector do Logic. Clique na janela principal e aperte a tecla I para mostrá-lo.',
   nostrip:`A faixa selecionada não mostra um slot livre de ${NAME[x.kind]}. Selecione a faixa certa e deixe o canal visível no Inspector.`,
-  full:x.kind==='audio'?'Não há slot livre visível nesta faixa. Aumente a altura do canal no Inspector ou remova um plugin.':`Esta faixa não tem slot livre de ${NAME[x.kind]}.`,nomenu:'O menu de plugins do Logic não abriu por nenhum caminho. Gere o diagnóstico nos ajustes e me envie.',semleitura:'O menu abriu, mas o Logic não deixou ler a lista. A inserção ainda pode funcionar.',naoentrou:`Abri o menu do Logic, mas "${x.name}" não entrou na faixa. Gere o diagnóstico nos ajustes e me envie.`,
+  full:x.kind==='audio'?'Não há slot livre visível nesta faixa. Aumente a altura do canal no Inspector ou remova um plugin.':`Esta faixa não tem slot livre de ${NAME[x.kind]}.`,nomenu:'O menu de plugins do Logic não abriu.',semleitura:'O menu abriu, mas o Logic não deixou ler a lista. A inserção ainda pode funcionar.',naoentrou:`Abri o menu do Logic, mas "${x.name}" não entrou na faixa. Gere o diagnóstico nos ajustes e me envie.`,
   notfound:`"${x.name}" não aparece no menu do Logic. Ele pode estar desativado no Gerenciador de Plug-ins ou não servir para esta faixa.`}[r.st]||'Algo deu errado: '+r.st);
 const state=()=>({cfg:{shortcut:c.shortcut,variant:c.variant,favs:c.favs,uses:c.uses,chains:c.chains,synced:c.synced},list:cat.list.map(({path,...x})=>x),found:cat.found,scanning,trusted:axOK,os:osv,place:MAC&&!app.isInApplicationsFolder(),login:MAC&&app.getLoginItemSettings().openAtLogin,mac:MAC,version:global.MP.upd.version,seen:c.seen});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const job=f=>async(...a)=>{if(busy)throw new U('Já estou inserindo um plugin.');busy=true;try{return await f(...a)}finally{busy=false}};
+const REPORT=(t,lv)=>`Master Plug ${upd.version} (instalador ${app.getVersion()})\nmacOS ${osv} ${process.arch}\nPermissão ${trusted()} / ${axOK}\nMotor ${engine?path.basename(engine):'indisponível'}\nLocal ${app.getAppPath()}\nPlugins ${cat.found} ${cat.err||''}\n\nLogic ${lv}\n\n== Últimas ações\n${LOG.join('\n')}\n\n== Tela do Logic\n${t}\n`;
 const H={
   state,
   async rescan(){await scan();return state()},
@@ -51,11 +52,11 @@ const H={
         const {r,press}=await native([],l.map(x=>[x.kind,c.variant,cl(x.name),cl(x.maker),(c.paths[x.id]||x.path||[]).map(cl).join('\x1f')].join('\t')).join('\n')+'\n',25000*l.length);log('motor nativo '+(Date.now()-t)+' ms');
         for(const z of r){const x=l[done];if(z.st==='ok'){mark(x,z);continue}log(x.name+' '+JSON.stringify(z));
           if(z.st==='denied'){axOK=false;send('perm');throw new U(PERM)}
-          if(['nologic','full','notfound'].includes(z.st))throw new U(say(z,x));break}
+          throw new U(say(z,x))}
         // interrompido depois de escolher o plugin: não repete, para não inserir duas vezes
         if(press>=done){mark(l[done],{ok:false,interrompido:true})}
         if(unsure.length&&done<l.length)throw new U(`Não consegui confirmar ${unsure.join(', ')}. Confira o canal antes de continuar.`)}
-      if(done<l.length){log('caminho alternativo');await wait(120)}
+      if(engine&&done<l.length)throw new U('O motor parou antes de terminar. Clique em Copiar diagnóstico e cole na conversa.');
       for(const x of l.slice(done)){
       const r=await osa(J.INSERT,{kind:x.kind,name:x.name,maker:x.maker,variant:c.variant,path:c.paths[x.id]||x.path},75000);log(x.name+' '+JSON.stringify(r));
       if(r.st!=='ok')throw new U(say(r,x));
@@ -82,8 +83,12 @@ const H={
   permDone(){win.setAlwaysOnTop(true,'pop-up-menu')},
   reveal(){shell.showItemInFolder(app.getPath('exe').replace(/\.app\/.*$/,'.app'))},
   move(){if(MAC&&!app.isInApplicationsFolder())return app.moveToApplicationsFolder()},
-  async diag(){let t='';try{const r=await osa(J.TREE,{},60000);t=r.text||r.st}catch(e){t='ERRO '+e.message}
-    const f=path.join(app.getPath('desktop'),'Master Plug diagnostico.txt');fs.writeFileSync(f,`Master Plug ${upd.version} (instalador ${app.getVersion()})\nmacOS ${osv} ${process.arch}\nPermissão ${trusted()} / ${axOK}\nMotor ${engine?path.basename(engine):'indisponível'}\nLocal ${app.getAppPath()}\nPlugins ${cat.found} ${cat.err||''}\n\n== Últimas ações\n${LOG.join('\n')}\n\n== Tela do Logic\n${t}\n`);shell.showItemInFolder(f);return f},
+  async copyDiag(){clipboard.writeText(await this.report());return true},
+  async report(){let t='';try{if(engine){const o=await new Promise(k=>execFile(engine,['dump'],{timeout:20000,maxBuffer:1<<24},(e,o)=>k(o||(e?'ERRO '+e.message:''))));t=o}else{const r=await osa(J.TREE,{},60000);t=r.text||r.st}}catch(e){t='ERRO '+e.message}
+    let lv='';try{const p=(await C.run('/bin/ps',['-axo','comm='],5000)).split('\n').find(x=>/\/Logic Pro[^/]*\.app\/Contents\/MacOS\/Logic Pro/.test(x));if(p)lv=(await C.run('/usr/bin/defaults',['read',p.trim().replace(/\/MacOS\/.*$/,'/Info'),'CFBundleShortVersionString'],5000)).trim()}catch(e){}
+    return REPORT(t,lv)},
+  async diag(){const txt=await this.report();
+    const f=path.join(app.getPath('desktop'),'Master Plug diagnostico.txt');fs.writeFileSync(f,txt);shell.showItemInFolder(f);return f},
   updState(){return upd.state},updCheck(){return upd.check()},updGet(){return upd.download()},ready(){upd.ready()},seen(){c.seen=upd.version;save()},
   updApply(){if(busy)throw new U('Espere a inserção terminar para atualizar.');app.relaunch();app.exit(0)},
   updSite(){shell.openExternal('https://github.com/hollowes-dev/masterplug')},
