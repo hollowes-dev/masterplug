@@ -1,5 +1,5 @@
 const {spawnSync}=require('child_process'),assert=require('assert');let n=0;
-const go=(items,mode='',ins='')=>{const r=spawnSync(__dirname+'/engine-mock',[],{input:items.map(x=>[x.k||'audio',x.v||'auto',x.n,x.m||'',(x.p||[]).join('\x1f')].join('\t')).join('\n')+'\n',env:{MODE:mode,INS:ins,ASAN_OPTIONS:'detect_leaks=0'},encoding:'utf8'});assert(!/Sanitizer|runtime error/.test(r.stderr),r.stderr);return{r:r.stdout.split('\n').filter(x=>x[0]==='{').map(JSON.parse),log:r.stderr.trim(),out:r.stdout}};
+const go=(items,mode='',ins='',ord='')=>{const r=spawnSync(__dirname+'/engine-mock',ord?[ord]:[],{input:items.map(x=>[x.k||'audio',x.v||'auto',x.n,x.m||'',(x.p||[]).join('\x1f')].join('\t')).join('\n')+'\n',env:{MODE:mode,INS:ins,ASAN_OPTIONS:'detect_leaks=0'},encoding:'utf8'});assert(!/Sanitizer|runtime error/.test(r.stderr),r.stderr);return{r:r.stdout.split('\n').filter(x=>x[0]==='{').map(JSON.parse),log:r.stderr.trim(),out:r.stdout}};
 const t=(m,f)=>{f();n++;console.log('ok  '+m)},Q={n:'Pro-Q 3',m:'FabFilter'},C={n:'Pro-C 2',m:'FabFilter'};
 t('insere e confere',()=>{const x=go([Q]);assert(x.r[0].ok);assert.equal(x.r[0].nw,'FF Pro-Q 3');assert.deepEqual(x.r[0].path,['Audio Units','FabFilter','FF Pro-Q 3']);assert.equal(x.log,'[0:FF Pro-Q 3/Mono]');assert(x.r[0].ms<150,'ms '+x.r[0].ms)});
 t('cadeia em ordem',()=>{const x=go([Q,C,{n:'Compressor'}]);assert.equal(x.log,'[0:FF Pro-Q 3/Mono] [1:FF Pro-C 2/Mono] [2:Compressor/Mono]');assert.equal(x.r[2].path[0],'Dynamics')});
@@ -22,4 +22,11 @@ t('menu pendurado em um ancestral',()=>assert(go([Q,C],'anc').r[1].ok));
 t('nunca aperta o botão de 1 px',()=>{for(const i of['','EQ','EQ,Comp'])assert(!/FIO/.test(go([Q],'',i).log))});
 t('canal cheio com botão baixo no fim: usa',()=>assert.equal(go([Q],'toco','a,b,c,d').log,'[4:FF Pro-Q 3/Mono]'));
 t('botão baixo não passa na frente do slot normal',()=>assert.equal(go([Q],'toco','a').log,'[1:FF Pro-Q 3/Mono]'));
+t('Logic 10.7 no macOS 12: submenu fechado ignora o acionamento',()=>{let x=go([Q,C],'carbon');assert(x.r[1].ok);assert.equal(x.r[0].way,2);assert.equal(x.r[0].tried,'12');x=go([Q],'carbon','','2341');assert.equal(x.r[0].tried,'2');assert(x.r[0].ms<200,'ms '+x.r[0].ms)});
+t('acionamento sempre ignorado: mouse',()=>{const x=go([Q,C],'ignora','','2341');assert.deepEqual(x.r.map(z=>[z.ok,z.way]),[[true,3],[true,3]]);assert.equal(x.log,'[0:FF Pro-Q 3/Mono] [1:FF Pro-C 2/Mono]')});
+t('sem leitura por posição: setas do teclado',()=>{const x=go([Q],'ignora semAt','','2341');assert(x.r[0].ok);assert.equal(x.r[0].way,4);assert.equal(x.log,'[0:FF Pro-Q 3/Mono]')});
+t('menu some sem inserir: reabre e tenta outro',()=>{const x=go([Q],'some');assert(x.r[0].ok);assert.equal(x.log,'[0:FF Pro-Q 3/Mono]')});
+t('nada funciona: desiste rápido',()=>{const x=go([Q],'ignora semAt semSel');assert(x.r[0].ms<9000,'ms '+x.r[0].ms);assert(!x.r[0].ok)});
+t('grupo de automação não conta como plugin',()=>assert.equal(go([Q],'','a,b,c').r[0].ok,true));
+t('lista do menu, sem os recentes',()=>{const r=spawnSync(__dirname+'/engine-mock',['list'],{env:{MODE:'',ASAN_OPTIONS:'detect_leaks=0'},encoding:'utf8'}).stdout.trim().split('\n').map(JSON.parse);assert.equal(r.length,7);assert.deepEqual(r[0],['Audio Units','FabFilter','FF Pro-C 2'])});
 console.log(n+' testes do motor');

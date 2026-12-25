@@ -1,7 +1,7 @@
 {
- "version": "1.2.1",
+ "version": "1.2.2",
  "shell": 1,
- "notes": "Corrigida a inserção: o app apertava um botão invisível do Logic em vez do slot vazio.\nReconhece o Logic em português.\nSe algo falhar, a resposta é rápida e há um botão para copiar o diagnóstico.",
- "file": "master-plug-1.2.1.json.gz",
- "sha256": "a45c9ec12a97f79392e2c991008ae819df51e0ce47e7e6dbc00f1a76cc3b6b41"
+ "notes": "Corrigida a inserção no Logic 10.7: o app agora abre os submenus antes de escolher o plugin.\nSe um jeito não funcionar, ele tenta outros três e guarda o que deu certo no seu Mac.\nA lista de plugins e a sincronização ficaram muito mais rápidas.",
+ "file": "master-plug-1.2.2.json.gz",
+ "sha256": "30e7ead989f21342c0f5b9426227a23c58a29d1e26d8185edd96f34eda807e26"
 }

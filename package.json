@@ -1,7 +1,7 @@
 {
  "name": "master-plug",
  "productName": "Master Plug",
- "version": "1.2.1",
+ "version": "1.2.2",
  "description": "Busca e insere plugins no Logic Pro",
  "main": "boot.js",
  "license": "UNLICENSED",

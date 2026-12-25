@@ -69,7 +69,7 @@ addEventListener('keydown',async e=>{
   else if(e.key==='Tab'){e.preventDefault();const i=TABS.findIndex(t=>t[0]===tab);tab=TABS[(i+(e.shiftKey?TABS.length-1:1))%TABS.length][0];sel=0;tabs();find()}
 },true);
 mp.on((k,v)=>{if(k==='show'){S.trusted=v.trusted;if($('set').hidden){$('q').focus();$('q').select()}fill();if(v.trusted&&!$('perm2').hidden)perm(false)}if(k==='perm')perm(true);if(k==='settings')settings(true)});
-const NEWS='Corrigida a inserção: o app apertava um botão invisível do Logic em vez do slot vazio.\nReconhece o Logic em português.\nSe algo falhar, a resposta é rápida e há um botão para copiar o diagnóstico.';
+const NEWS='Corrigida a inserção no Logic 10.7: o app agora abre os submenus antes de escolher o plugin.\nSe um jeito não funcionar, ele tenta outros três e guarda o que deu certo no seu Mac.\nA lista de plugins e a sincronização ficaram muito mais rápidas.';
 let U={state:'idle'},later='';
 function updDraw(u){U=u;const show=['available','downloading','ready','needinstall'].includes(u.state)||u.retry;
   $('ver').textContent=`Versão ${S.version||''}`+({uptodate:', em dia',error:', não consegui procurar agora'}[u.state]||(show&&u.version?`, nova ${u.version} disponível`:''));

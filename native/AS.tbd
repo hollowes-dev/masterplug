@@ -4,5 +4,5 @@ targets: [ x86_64-macos, arm64-macos ]
 install-name: '/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices'
 exports:
   - targets: [ x86_64-macos, arm64-macos ]
-    symbols: [ _AXUIElementCreateApplication, _AXUIElementCreateSystemWide, _AXUIElementCopyAttributeValue, _AXUIElementSetAttributeValue, _AXUIElementPerformAction, _AXUIElementSetMessagingTimeout, _AXUIElementCopyElementAtPosition, _AXValueGetValue, _AXObserverCreate, _AXObserverAddNotification, _AXObserverGetRunLoopSource, _CGEventCreateMouseEvent, _CGEventCreateKeyboardEvent, _CGEventSetFlags, _CGEventSetIntegerValueField, _CGEventPost, _CGEventPostToPid, _CGEventSourceFlagsState ]
+    symbols: [ _AXUIElementCreateApplication, _AXUIElementCreateSystemWide, _AXUIElementCopyAttributeValue, _AXUIElementSetAttributeValue, _AXUIElementPerformAction, _AXUIElementSetMessagingTimeout, _AXUIElementCopyElementAtPosition, _AXValueGetValue, _AXObserverCreate, _AXObserverAddNotification, _AXObserverGetRunLoopSource, _CGEventCreateMouseEvent, _CGEventCreateKeyboardEvent, _CGEventSetFlags, _CGEventSetIntegerValueField, _CGEventCreate, _CGEventGetLocation, _CGEventPost, _CGEventPostToPid, _CGEventSourceFlagsState ]
 ...

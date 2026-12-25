@@ -1,6 +1,6 @@
 const {clipboard,app,BrowserWindow,Tray,Menu,ipcMain,globalShortcut,systemPreferences,screen,shell,nativeImage}=require('electron');
 const {spawn,execFile}=require('child_process'),fs=require('fs'),path=require('path'),J=require('./logic'),C=require('./catalog');
-const ID='br.masterlive.plug',MAC=process.platform==='darwin',DEF={shortcut:'Control+Alt+P',variant:'auto',favs:[],uses:{},chains:[],paths:{},menu:[],synced:0};
+const ID='br.masterlive.plug',MAC=process.platform==='darwin',DEF={shortcut:'Control+Alt+P',variant:'auto',favs:[],uses:{},chains:[],way:'',paths:{},menu:[],synced:0};
 let win,tray,busy=false,scanning=true,cat={list:[],found:0},c={...DEF};
 const file=()=>path.join(app.getPath('userData'),'config.json');
 const save=()=>{const f=file();fs.writeFileSync(f+'.tmp',JSON.stringify(c));fs.renameSync(f+'.tmp',f)};
@@ -20,6 +20,8 @@ async function warm(){try{engine=ENG();if(!engine)return;const {r}=await native(
 let axOK=!MAC;
 // no macOS 27.3 a permissão pode valer só para o Logic: nesse caso só uma consulta de verdade ao Logic responde
 async function access(){if(!process.env.MP_DENY&&trusted())return axOK=true;if(engine){const s=((await native(['probe'],'',4000)).r[0]||{}).st;if(s==='ok')return axOK=true;if(s==='nologic'){axOK=false;return null}}return axOK=false}
+// ordem de tentativas para escolher o item do menu; o jeito que já funcionou neste Mac vem primeiro
+const ways=()=>{const d=(parseInt(osv,10)||99)<14?'2341':'1234';return c.way?c.way+d.replace(c.way,''):d};
 const PERM='Falta a permissão para controlar o Logic. Siga os passos na tela.';
 let osv='';const osver=async()=>{if(!osv)try{osv=process.env.MP_OS||(MAC?(await C.run('/usr/bin/sw_vers',['-productVersion'],4000)).trim():'')}catch(e){}return osv};
 const osa=async(s,a,ms)=>{try{return JSON.parse((await C.run(process.env.MP_OSA||'/usr/bin/osascript',['-l','JavaScript','-e',s,JSON.stringify(a||{})],ms)).trim())}
@@ -33,12 +35,12 @@ const NAME={audio:'efeito',inst:'instrumento',midi:'efeito MIDI'};
 const say=(r,x)=>({nologic:'O Logic não está aberto. Abra um projeto e tente de novo.',nofront:'Não consegui trazer o Logic para a frente.',
   noinspector:'Não encontrei o Inspector do Logic. Clique na janela principal e aperte a tecla I para mostrá-lo.',
   nostrip:`A faixa selecionada não mostra um slot livre de ${NAME[x.kind]}. Selecione a faixa certa e deixe o canal visível no Inspector.`,
-  full:x.kind==='audio'?'Não há slot livre visível nesta faixa. Aumente a altura do canal no Inspector ou remova um plugin.':`Esta faixa não tem slot livre de ${NAME[x.kind]}.`,nomenu:'O menu de plugins do Logic não abriu.',semleitura:'O menu abriu, mas o Logic não deixou ler a lista. A inserção ainda pode funcionar.',naoentrou:`Abri o menu do Logic, mas "${x.name}" não entrou na faixa. Gere o diagnóstico nos ajustes e me envie.`,
+  full:x.kind==='audio'?'Não há slot livre visível nesta faixa. Aumente a altura do canal no Inspector ou remova um plugin.':`Esta faixa não tem slot livre de ${NAME[x.kind]}.`,nomenu:'O menu de plugins do Logic não abriu.',semleitura:'O menu abriu, mas o Logic não deixou ler a lista. A inserção ainda pode funcionar.',naoescolheu:'O menu abriu, mas o Logic não deixou escolher o plugin.',naoentrou:`Abri o menu do Logic, mas "${x.name}" não entrou na faixa. Gere o diagnóstico nos ajustes e me envie.`,
   notfound:`"${x.name}" não aparece no menu do Logic. Ele pode estar desativado no Gerenciador de Plug-ins ou não servir para esta faixa.`}[r.st]||'Algo deu errado: '+r.st);
 const state=()=>({cfg:{shortcut:c.shortcut,variant:c.variant,favs:c.favs,uses:c.uses,chains:c.chains,synced:c.synced},list:cat.list.map(({path,...x})=>x),found:cat.found,scanning,trusted:axOK,os:osv,place:MAC&&!app.isInApplicationsFolder(),login:MAC&&app.getLoginItemSettings().openAtLogin,mac:MAC,version:global.MP.upd.version,seen:c.seen});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const job=f=>async(...a)=>{if(busy)throw new U('Já estou inserindo um plugin.');busy=true;try{return await f(...a)}finally{busy=false}};
-const REPORT=(t,lv)=>`Master Plug ${upd.version} (instalador ${app.getVersion()})\nmacOS ${osv} ${process.arch}\nPermissão ${trusted()} / ${axOK}\nMotor ${engine?path.basename(engine):'indisponível'}\nLocal ${app.getAppPath()}\nPlugins ${cat.found} ${cat.err||''}\n\nLogic ${lv}\n\n== Últimas ações\n${LOG.join('\n')}\n\n== Tela do Logic\n${t}\n`;
+const REPORT=(t,lv)=>`Master Plug ${upd.version} (instalador ${app.getVersion()})\nmacOS ${osv} ${process.arch}\nPermissão ${trusted()} / ${axOK}\nMotor ${engine?path.basename(engine):'indisponível'}\nLocal ${app.getAppPath()}\nPlugins ${cat.found} ${String(cat.err||'').slice(0,200)}\nJeito ${c.way||'-'} de ${ways()}\n\nLogic ${lv}\n\n== Últimas ações\n${LOG.join('\n')}\n\n== Tela do Logic\n${t}\n`;
 const H={
   state,
   async rescan(){await scan();return state()},
@@ -49,13 +51,13 @@ const H={
     const mark=(x,r)=>{log(x.name+' '+JSON.stringify(r));if(r.ok){if(r.path&&r.path.length)c.paths[x.id]=r.path}else unsure.push(x.name);c.uses[x.id]=(c.uses[x.id]||0)+1;done++};
     try{
       if(engine){const cl=t=>String(t||'').replace(/[\t\r\n]/g,' '),t=Date.now();
-        const {r,press}=await native([],l.map(x=>[x.kind,c.variant,cl(x.name),cl(x.maker),(c.paths[x.id]||x.path||[]).map(cl).join('\x1f')].join('\t')).join('\n')+'\n',25000*l.length);log('motor nativo '+(Date.now()-t)+' ms');
-        for(const z of r){const x=l[done];if(z.st==='ok'){mark(x,z);continue}log(x.name+' '+JSON.stringify(z));
+        const {r,press}=await native([ways()],l.map(x=>[x.kind,c.variant,cl(x.name),cl(x.maker),(c.paths[x.id]||x.path||[]).map(cl).join('\x1f')].join('\t')).join('\n')+'\n',45000*l.length);log('motor nativo '+(Date.now()-t)+' ms');
+        for(const z of r){const x=l[done];if(z.st==='ok'){if(z.ok&&z.way&&String(z.way)!==c.way){c.way=String(z.way)}mark(x,z);continue}log(x.name+' '+JSON.stringify(z));
           if(z.st==='denied'){axOK=false;send('perm');throw new U(PERM)}
           throw new U(say(z,x))}
         // interrompido depois de escolher o plugin: não repete, para não inserir duas vezes
         if(press>=done){mark(l[done],{ok:false,interrompido:true})}
-        if(unsure.length&&done<l.length)throw new U(`Não consegui confirmar ${unsure.join(', ')}. Confira o canal antes de continuar.`)}
+        if(unsure.length)throw new U(`O Logic não mostrou ${unsure.join(', ')} no canal. Clique em Copiar diagnóstico e cole na conversa.`)}
       if(engine&&done<l.length)throw new U('O motor parou antes de terminar. Clique em Copiar diagnóstico e cole na conversa.');
       for(const x of l.slice(done)){
       const r=await osa(J.INSERT,{kind:x.kind,name:x.name,maker:x.maker,variant:c.variant,path:c.paths[x.id]||x.path},75000);log(x.name+' '+JSON.stringify(r));
@@ -64,7 +66,8 @@ const H={
     catch(e){save();show();throw l.length>1?new U(`Inseri ${done} de ${l.length}. ${e.message}`):e}
     save();return{done,unsure}}),
   sync:job(async()=>{if(!(await access())){send('perm');throw new U(PERM)}win.hide();await wait(150);
-    try{const r=await osa(J.SYNC,{kind:'audio'},130000);log('sync '+r.st+' '+(r.items||[]).length);if(r.st!=='ok')throw new U(say(r,{kind:'audio'}));if(!r.items.length)throw new U('O menu do Logic veio vazio. Gere o diagnóstico.');
+    try{let r;if(engine){const o=await new Promise(k=>execFile(engine,['list'],{timeout:60000,maxBuffer:1<<24},(e,o)=>k(o||''))),L=o.split('\n').filter(Boolean).map(x=>{try{return JSON.parse(x)}catch(e){return null}}).filter(Boolean);r=L.find(x=>x.st)||{st:'O motor não respondeu.'};r.items=L.filter(Array.isArray)}else r=await osa(J.SYNC,{kind:'audio'},130000);
+      log('sync '+r.st+' '+(r.items||[]).length);if(r.st!=='ok')throw new U(say(r,{kind:'audio'}));if(!r.items.length)throw new U('O menu do Logic veio vazio. Gere o diagnóstico.');
       c.menu=r.items;c.synced=r.items.length;c.paths={};save();if(job1)await job1;if(!fromCache())await scan();return{...state(),partial:r.parcial}}finally{show()}}),
   fav(i){c.favs=c.favs.includes(i)?c.favs.filter(x=>x!==i):[...c.favs,i];save();return c.favs},
   chain(n,ids){n=String(n).trim().slice(0,60);if(!n)throw new U('Dê um nome à cadeia.');if(!ids.length)throw new U('A cadeia está vazia.');c.chains=c.chains.filter(x=>x.name!==n).concat({name:n,ids});save();return c.chains},

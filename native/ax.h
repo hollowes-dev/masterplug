@@ -15,6 +15,8 @@ int  ax_num(El e,const char *attr);              // número ou booleano; -1 se n
 El   ax_opened(void);                            // último menu que o Logic avisou ter aberto
 void ax_clear(void);
 int  ax_same(El a,El b);
+void ax_key(int code);                              // tecla só para o Logic
+void ax_cursor(double *x,double *y);
 void ax_front(void); void ax_cancel(El menu); void ax_escape(void);
 int  ax_held(void); void ax_click(double x,double y); void ax_hover(double x,double y);
 void ax_wait(int ms); double ax_ms(void);

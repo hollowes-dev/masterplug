@@ -15,7 +15,7 @@ extern CF AXUIElementCreateApplication(int),AXUIElementCreateSystemWide(void);ex
 extern int32_t AXUIElementSetAttributeValue(CF,CF,CF),AXUIElementPerformAction(CF,CF),AXUIElementSetMessagingTimeout(CF,float),AXUIElementCopyElementAtPosition(CF,float,float,CF*);
 extern B AXValueGetValue(CF,uint32_t,void*);typedef void(*Cb)(CF,CF,CF,void*);extern int32_t AXObserverCreate(int,Cb,CF*),AXObserverAddNotification(CF,CF,CF,void*);extern CF AXObserverGetRunLoopSource(CF);
 extern CF CGEventCreateMouseEvent(CF,uint32_t,Pt,uint32_t),CGEventCreateKeyboardEvent(CF,uint16_t,B);extern void CGEventSetFlags(CF,uint64_t),CGEventSetIntegerValueField(CF,uint32_t,int64_t),CGEventPost(uint32_t,CF),CGEventPostToPid(int,CF);extern uint64_t CGEventSourceFlagsState(int32_t);
-extern int proc_listallpids(void*,int),proc_pidpath(int,void*,uint32_t);
+extern CF CGEventCreate(CF);extern Pt CGEventGetLocation(CF);extern int proc_listallpids(void*,int),proc_pidpath(int,void*,uint32_t);
 #define U8 0x08000100
 static CF app,opened;static int pid;
 static CF S(const char *s){static struct{const char*k;CF v;}c[24];static int n;for(int i=0;i<n;i++)if(!strcmp(c[i].k,s))return c[i].v;CF v=CFStringCreateWithCString(0,s,U8);if(n<24){c[n].k=s;c[n++].v=v;}return v;}
@@ -40,7 +40,9 @@ El ax_opened(void){return opened;}void ax_clear(void){opened=0;}
 int ax_same(El a,El b){return a&&b&&CFEqual(a,b);}
 void ax_front(void){AXUIElementSetAttributeValue(app,S("AXFrontmost"),kCFBooleanTrue);}
 void ax_cancel(El m){AXUIElementPerformAction(m,S("AXCancel"));}
-void ax_escape(void){for(int d=1;d>=0;d--){CF e=CGEventCreateKeyboardEvent(0,53,(B)d);CGEventSetFlags(e,0);CGEventPostToPid(pid,e);CFRelease(e);}}
+void ax_key(int c){for(int d=1;d>=0;d--){CF e=CGEventCreateKeyboardEvent(0,(uint16_t)c,(B)d);CGEventSetFlags(e,0);CGEventPostToPid(pid,e);CFRelease(e);}}
+void ax_escape(void){ax_key(53);}
+void ax_cursor(double *x,double *y){CF e=CGEventCreate(0);Pt p=CGEventGetLocation(e);CFRelease(e);*x=p.x;*y=p.y;}
 int ax_held(void){return (CGEventSourceFlagsState(1)&0x1E0000)!=0;}
 static void mouse(uint32_t t,double x,double y){Pt p={x,y};CF e=CGEventCreateMouseEvent(0,t,p,0);CGEventSetFlags(e,0);if(t!=5)CGEventSetIntegerValueField(e,1,1);CGEventPost(0,e);CFRelease(e);}
 void ax_click(double x,double y){mouse(5,x,y);ax_wait(15);mouse(1,x,y);ax_wait(25);mouse(2,x,y);}

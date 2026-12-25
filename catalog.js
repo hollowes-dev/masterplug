@@ -22,12 +22,12 @@ function parse(txt){const o=[];
   for(const l of String(txt).split('\n')){const m=/^\s*(au\w\w) (.{4}) (.{4})\s+-\s+(.*?)\s*(?:\(file:.*\))?\s*$/.exec(l);if(!m||!KIND[m[1]]||m[3]==='appl')continue;
     const i=m[4].indexOf(': '),maker=i>0?m[4].slice(0,i).trim():'',name=(i>0?m[4].slice(i+2):m[4]).trim();if(name)o.push({kind:KIND[m[1]],name,maker})}
   return o}
-// reserva: lê os .component se o auval falhar
-async function folders(){const o=[];
-  for(const d of ['/Library/Audio/Plug-Ins/Components',path.join(os.homedir(),'Library/Audio/Plug-Ins/Components')]){let l=[];try{l=fs.readdirSync(d)}catch(e){}
-    for(const f of l)if(/\.component$/.test(f))try{const j=JSON.parse(await run('/usr/bin/plutil',['-extract','AudioComponents','json','-o','-',path.join(d,f,'Contents/Info.plist')],5000));
-      for(const c of j){if(!KIND[c.type])continue;const i=String(c.name||'').indexOf(': ');o.push({kind:KIND[c.type],maker:i>0?c.name.slice(0,i).trim():'',name:(i>0?c.name.slice(i+2):c.name||f.replace(/\.component$/,'')).trim()})}}catch(e){}}
-  return o}
+// lê o Info.plist de cada .component: rápido e sem carregar nenhum plugin
+async function folders(){const L=[],o=[];
+  for(const d of (process.env.MP_AUDIR?[process.env.MP_AUDIR]:['/Library/Audio/Plug-Ins/Components',path.join(os.homedir(),'Library/Audio/Plug-Ins/Components')])){let l=[];try{l=fs.readdirSync(d)}catch(e){}for(const f of l)if(/\.component$/.test(f))L.push(path.join(d,f))}
+  const one=async f=>{try{const j=JSON.parse(await run('/usr/bin/plutil',['-extract','AudioComponents','json','-o','-',path.join(f,'Contents/Info.plist')],5000));
+      for(const c of j){if(!KIND[c.type]||c.manufacturer==='appl')continue;const n=String(c.name||''),i=n.indexOf(': '),name=(i>0?n.slice(i+2):n||path.basename(f,'.component')).trim();if(name)o.push({kind:KIND[c.type],maker:i>0?n.slice(0,i).trim():'',name})}}catch(e){}};
+  let k=0;await Promise.all([...Array(6)].map(async()=>{while(k<L.length)await one(L[k++])}));return o}
 const id=x=>`${x.kind}/${norm(x.maker)}/${norm(x.name)}`;
 function build(aus,menu){const m=new Map(),by=new Map();
   const add=x=>{x.id=id(x);if(m.has(x.id))return;m.set(x.id,x);const k=x.kind+norm(x.name);by.has(k)?by.get(k).push(x):by.set(k,[x])};
@@ -37,6 +37,7 @@ function build(aus,menu){const m=new Map(),by=new Map();
     const l=(by.get('audio'+norm(name))||[]).filter(x=>au!==!!x.native),hit=l.find(x=>norm(x.maker)===norm(maker))||(l.length===1?l[0]:null);
     if(hit){if(!hit.path)hit.path=p}else add({kind:'audio',name,maker,native:!au,type:typeOf(name,'audio'),path:p})}
   return[...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt',{sensitivity:'base'}))}
-async function scan(menu){let a=[],err='';try{a=parse(await run(process.env.MP_AUVAL||'/usr/bin/auval',['-a'],60000))}catch(e){err=e.message}
-  if(!a.length)a=await folders();return{list:build(a.map(x=>({...x})),menu),found:a.length,err,aus:a}}
+const auval=()=>new Promise(ok=>execFile(process.env.MP_AUVAL||'/usr/bin/auval',['-a'],{timeout:60000,maxBuffer:1<<26},(e,o)=>ok([parse(o||''),e?'auval: '+(e.killed?'demorou demais':'código '+e.code):''])));
+async function scan(menu){let a=[],err='';if(!process.env.MP_AUVAL)a=await folders();if(!a.length)[a,err]=await auval();
+  return{list:build(a.map(x=>({...x})),menu),found:a.length,err,aus:a}}
 module.exports={scan,parse,build,norm,run,typeOf};
