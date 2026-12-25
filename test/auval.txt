@@ -1,0 +1,16 @@
+    AU Validation Tool
+    Version: 1.10.0
+
+aufx bpas appl  -  Apple: AUBandpass
+aufx FQ3p FabF  -  FabFilter: Pro-Q 3
+aufx FC2p FabF  -  FabFilter: Pro-C 2
+aufx FR2p FabF  -  FabFilter: Pro-R 2
+aufx L2SM ksWV  -  Waves: L2 Ultramaximizer Stereo	(file:///Library/Audio/x.component)
+aufx CL2A ksWV  -  Waves: CLA-2A Stereo
+aufx VVV1 oDin  -  Valhalla DSP, LLC: ValhallaVintageVerb
+aufx EchB SToy  -  Soundtoys: EchoBoy
+aufx Dcpt SToy  -  Soundtoys: Decapitator
+aumf AATn Antr  -  Antares: Auto-Tune Pro
+aumu Srm2 XfrX  -  Xfer Records: Serum
+aumu NiK7 -NI-  -  Native Instruments: Kontakt 7
+aumi Scl1 Plug  -  Plugin Boutique: Scaler 2

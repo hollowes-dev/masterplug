@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'"><title>Master Plug</title><link rel="stylesheet" href="style.css">
+<header><input id="q" type="text" placeholder="Buscar plugin, fabricante ou tipo" aria-label="Buscar plugin" autocomplete="off" spellcheck="false" role="combobox" aria-controls="list" aria-expanded="true"><button id="gear" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
+<div id="find"><nav id="tabs"></nav><div id="list" role="listbox" aria-label="Plugins"></div></div>
+<div id="set" hidden>
+ <div class="row"><div><b>Acessibilidade</b><small id="axs"></small></div><button class="btn" id="perm">Liberar</button></div>
+ <div class="row"><div><b>Atalho</b><small>Clique e aperte a combinação nova</small></div><button class="btn" id="key"></button></div>
+ <div class="row"><div><b>Formato do canal</b><small>Usado quando o Logic oferece mais de um</small></div><select id="var" aria-label="Formato do canal"><option value="auto">Padrão do Logic</option><option value="mono">Mono</option><option value="stereo">Estéreo</option><option value="dual">Dual mono</option></select></div>
+ <div class="row"><div><b>Sincronizar com o Logic</b><small id="syn"></small></div><button class="btn" id="sync">Sincronizar</button></div>
+ <div class="row"><div><b>Plugins instalados</b><small id="cnt"></small></div><button class="btn" id="scan">Procurar de novo</button></div>
+ <div class="row"><div><b>Abrir junto com o Mac</b></div><button class="tg" id="login" role="switch" aria-label="Abrir junto com o Mac"></button></div>
+ <div class="row"><div><b>Atualizações</b><small id="ver"></small></div><button class="btn" id="chk">Procurar</button></div>
+ <div class="row"><div><b>Diagnóstico</b><small>Salva um arquivo de texto na Mesa, com o Logic aberto</small></div><button class="btn" id="diag">Gerar</button></div>
+</div>
+<div id="tray" hidden><div id="chips"></div><form id="cf"><input id="cn" placeholder="Nome da cadeia" aria-label="Nome da cadeia" maxlength="60"><button class="btn" type="submit">Salvar</button><button class="btn go" type="button" id="ins">Inserir cadeia <kbd>⌘↵</kbd></button></form></div>
+<div id="upd" hidden role="status"><b id="updT"></b><button class="txt" id="updN">O que muda</button><button class="btn go" id="updGo"></button><button class="txt" id="updX">Depois</button></div>
+<footer><span id="msg" role="status"></span><span id="keys"><kbd>↵</kbd> inserir <kbd>⇧↵</kbd> pôr na cadeia <kbd>⌘D</kbd> favorito</span></footer>
+<div id="news" hidden><div role="dialog" aria-labelledby="newsT"><h3 id="newsT"></h3><ul id="newsL"></ul><button class="btn go" id="newsOk">Entendi</button></div></div>
+<script src="ui.js"></script></html>

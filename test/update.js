@@ -1,0 +1,15 @@
+const {_electron}=require('playwright-core'),path=require('path'),fs=require('fs'),http=require('http'),assert=require('assert'),cp=require('child_process'),rel=require('../release');
+(async()=>{const root=path.join(__dirname,'..'),src='/tmp/pusrc',out='/tmp/puout',ud='/tmp/pud';for(const d of [src,out,ud])fs.rmSync(d,{recursive:true,force:true});fs.mkdirSync(src);
+ for(const f of ['main.js','preload.js','logic.js','catalog.js','ui','assets'])fs.cpSync(path.join(root,f),path.join(src,f),{recursive:true});
+ fs.writeFileSync(src+'/ui/index.html',fs.readFileSync(src+'/ui/index.html','utf8').replace('Buscar plugin,','NOVO,'));console.log('pacote',rel(src,out,'1.9.0','Nota um\nNota dois'));
+ http.createServer((q,r)=>{try{r.end(fs.readFileSync(out+q.url.split('?')[0]))}catch(e){r.statusCode=404;r.end()}}).listen(8198);
+ const env={...process.env,MP_UPDATE_URL:'http://127.0.0.1:8198/',MP_OSA:'/bin/false',MP_AUVAL:'/bin/false'},wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const go=async f=>{const a=await _electron.launch({args:['--no-sandbox','--user-data-dir='+ud,root],env,executablePath:require('electron')}),w=await a.firstWindow();await w.waitForSelector('.it');await wait(400);if(await w.isVisible('#news'))await w.click('#newsOk');try{await f(w,a)}finally{await a.close()}};
+ const V=w=>w.evaluate('S.version');
+ await go(async w=>{await w.waitForSelector('#upd',{state:'visible'});await w.screenshot({path:'/tmp/u1.png'});const r=await w.evaluate("mp.call('updGet')");assert.equal(r.ok.state,'ready',JSON.stringify(r))});
+ await go(async w=>{assert.equal(await V(w),'1.9.0');assert.match(await w.getAttribute('#q','placeholder'),/NOVO/);assert(!fs.existsSync(ud+'/update/booting'))});
+ const f=ud+'/update/current/main.js',m=ud+'/update/current/meta.json',j=JSON.parse(fs.readFileSync(m));fs.writeFileSync(f,'x(');j.files['main.js']=require('crypto').createHash('sha256').update('x(').digest('hex');fs.writeFileSync(m,JSON.stringify(j));
+ cp.spawn(require('electron'),['--no-sandbox','--user-data-dir='+ud,root],{env,stdio:'ignore',detached:true});await wait(4000);cp.spawnSync('pkill',['-f','user-data-dir='+ud]);await wait(1200);
+ assert(!fs.existsSync(ud+'/update/current'));await go(async w=>assert.equal(await V(w),require('../package.json').version));
+ fs.writeFileSync(out+'/master-plug-1.9.0.json.gz','lixo');await go(async w=>{await w.evaluate("mp.call('updCheck')");const r=await w.evaluate("mp.call('updGet')");assert.match(r.ok.msg,/não confere/)});
+ console.log('atualizador ok');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});

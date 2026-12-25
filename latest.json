@@ -1,0 +1,7 @@
+{
+ "version": "1.1.0",
+ "shell": 1,
+ "notes": "Corrigido o menu de plugins do Logic que não abria ao inserir com ⌘↵.",
+ "file": "master-plug-1.1.0.json.gz",
+ "sha256": "347731c7de62f10acdc3188d02d8133de9cd02f48445c5dde13aac151b893905"
+}
