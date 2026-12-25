@@ -1,0 +1,120 @@
+// Motor rápido do Master Plug: insere plugins no canal selecionado do Logic.
+// stdin: uma linha por plugin -> tipo \t formato \t nome \t fabricante \t caminho (separado por \x1f)
+// stdout: "PRESS i" logo antes de escolher o plugin, depois uma linha JSON por plugin
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <regex.h>
+#include "ax.h"
+#define MAXK 1500
+typedef struct {El el;Box b;int empty;char name[160];El box;} Slot;
+static regex_t RE[3],INSP,BYP,AU,SKIP;
+static void rx(regex_t *r,const char *s){if(regcomp(r,s,REG_EXTENDED|REG_ICASE|REG_NOSUB)){fprintf(stderr,"regex\n");exit(3);}}
+static int is(regex_t *r,const char *s){return regexec(r,s,0,0,0)==0;}
+static void init(void){
+  rx(&RE[0],"^ *(audio[ -]?(plug-?in|fx|effe[ck]te?|effet)s?|(plug-?in|m(o|ó)dulo|efecto|effet) (de )?audio) *$");
+  rx(&RE[1],"^ *(instrument(o|en)?|software instrument|instrument plug-?in|plug-?in d.instrument|input) *$");
+  rx(&RE[2],"^ *(midi[ -]?(plug-?in|fx|effe[ck]te?|effet)s?|(plug-?in|m(o|ó)dulo|efecto|effet) (de )?midi) *$");
+  rx(&INSP,"^ *(inspe[ck]t(or|eur)|informationen|informaci(o|ó)n) *$");rx(&BYP,"bypass|omitir|ignor|umgeh");
+  rx(&AU,"^ *(audio[ -]units?|au )");rx(&SKIP,"^ *(recent|zuletzt|r(é)cent|no plug|sin plug|search)");}
+static int has(const char *s,const char *l){return strstr(s,l)!=0;}
+static int boxy(const char *r){return has(r,"Group")||has(r,"Split")||has(r,"Layout")||has(r,"Scroll")||has(r,"List")||has(r,"Unknown")||has(r,"Row")||has(r,"Cell");}
+static int slotty(const char *r){return has(r,"Button")||has(r,"Group")||has(r,"PopUp");}
+// só letras e números, sem acento, minúsculas
+static void norm(const char *s,char *o,int n){static const char L1[]="aaaaaaaceeeeiiiidnooooo/ouuuuypsaaaaaaaceeeeiiiidnooooo/ouuuuypy";int k=0;const unsigned char *p=(const unsigned char*)s;
+  while(*p&&k<n-1){unsigned c=*p++;if(c<128){if(c>='A'&&c<='Z')c+=32;if((c>='a'&&c<='z')||(c>='0'&&c<='9'))o[k++]=c;}else if(c==0xC3&&*p){int i=*p++-0x80;if(i>=0&&i<64&&L1[i]!='/')o[k++]=L1[i];}else while((*p&0xC0)==0x80)p++;}
+  o[k]=0;}
+static void esc(const char *s){putchar('"');for(;*s;s++){unsigned char c=*s;if(c=='"'||c=='\\')printf("\\%c",c);else if(c<32)printf("\\u%04x",c);else putchar(c);}putchar('"');}
+
+static int inspector(El *out){static El q[800],k[MAXK];static int d[800];int h=0,t=ax_windows(q,40),n=0;for(int i=0;i<t;i++)d[i]=0;
+  while(h<t&&n++<160){El e=q[h];int dd=d[h++],c=ax_kids(e,k,MAXK);char r[64],s[160];
+    for(int i=0;i<c;i++){ax_str(k[i],"AXRole",r,64);if(!boxy(r))continue;if(ax_str(k[i],"AXDescription",s,160)&&is(&INSP,s)){*out=k[i];return 1;}
+      if(dd<4&&t<800){q[t]=k[i];d[t++]=dd+1;}}}
+  return 0;}
+static int bypass(El g){El k[60];int c=ax_kids(g,k,60);char s[160];for(int i=0;i<c;i++)if((ax_str(k[i],"AXDescription",s,160)&&is(&BYP,s))||(ax_str(k[i],"AXTitle",s,160)&&is(&BYP,s)))return 1;return 0;}
+static int grab(El e,int kind,Slot *o,int n,El *k,int c){int m=0;char r[64],s[160];
+  for(int i=0;i<c&&m<n;i++){ax_str(k[i],"AXRole",r,64);if(!slotty(r))continue;ax_str(k[i],"AXDescription",s,160);int em=is(&RE[kind],s);
+    if(!em&&!(has(r,"Group")&&bypass(k[i])))continue;Slot *z=&o[m];if(!ax_box(k[i],&z->b))continue;z->el=k[i];z->empty=em;z->box=e;snprintf(z->name,160,"%s",s);m++;}
+  return m;}
+static int cmp(const void*a,const void*b){double x=((Slot*)a)->b.y-((Slot*)b)->b.y;return x<0?-1:x>0;}
+// só o canal mais à esquerda (a faixa selecionada), de cima para baixo
+static int left(Slot *o,int n){if(!n)return 0;double x=1e9;for(int i=0;i<n;i++)if(o[i].b.x<x)x=o[i].b.x;int m=0;for(int i=0;i<n;i++)if(o[i].b.x-x<30)o[m++]=o[i];qsort(o,m,sizeof(Slot),cmp);return m;}
+static int slots(El root,int kind,Slot *o,int max){static El q[900],k[MAXK];static int d[900];int h=0,t=1,n=0,m=0;q[0]=root;d[0]=0;char r[64];
+  while(h<t&&n++<220){El e=q[h];int dd=d[h++],c=ax_kids(e,k,MAXK);int g=grab(e,kind,o+m,max-m,k,c);if(g){m+=g;continue;}
+    if(dd<8)for(int i=0;i<c&&t<900;i++){ax_str(k[i],"AXRole",r,64);if(boxy(r)){q[t]=k[i];d[t++]=dd+1;}}}
+  return left(o,m);}
+// primeiro slot livre depois do último plugin
+static int pick(Slot *l,int n){int i=n-1;while(i>=0&&!l[i].empty)i--;if(i<0)return -1;while(i>0&&l[i-1].empty)i--;return i;}
+
+static int isMenu(El e){char r[64];return e&&ax_str(e,"AXRole",r,64)&&!strcmp(r,"AXMenu");}
+static El subOf(El e){El k[200];int c=ax_kids(e,k,200);for(int i=0;i<c;i++)if(isMenu(k[i]))return k[i];return 0;}
+static El climb(El e){El m=0;for(int i=0;i<12&&e;i++){if(isMenu(e))m=e;e=ax_parent(e);}return m;}
+static int filled(El m){El k[2];return m&&ax_kids(m,k,2)>0;}
+static El findMenu(Slot *s){El m=ax_opened();if(m){El c=climb(m);if(filled(c))return c;if(filled(m))return m;}
+  if(filled(m=subOf(s->el)))return m;if(filled(m=subOf(ax_app())))return m;if(filled(m=climb(ax_focus())))return m;
+  if(filled(m=climb(ax_at(s->b.x+s->b.w/2,s->b.y+s->b.h/2))))return m;return 0;}
+static El waitMenu(Slot *s,int ms){double t=ax_ms();do{El m=findMenu(s);if(m)return m;ax_wait(8);}while(ax_ms()-t<ms);return 0;}
+static int items(El m,El *k,int max){return ax_kids(m,k,max);}
+static El sub(El it){El m=subOf(it);if(!m)return 0;if(filled(m))return m;Box b;if(ax_box(it,&b))ax_hover(b.x+12,b.y+b.h/2);for(int i=0;i<60;i++){ax_wait(10);if(filled(m)||filled(m=subOf(it)))return m;if(!m)return 0;}return 0;}
+static void title(El e,char *s,int n){if(!ax_str(e,"AXTitle",s,n))s[0]=0;}
+static char want[160],maker[160];
+static int score(const char *t){char n[200],a[400];norm(t,n,200);if(!*n)return 0;if(!strcmp(n,want))return 9;
+  if(*maker){snprintf(a,400,"%s%s",maker,want);if(!strcmp(n,a))return 8;snprintf(a,400,"%s%s",want,maker);if(!strcmp(n,a))return 8;snprintf(a,400,"%s%s",maker,n);if(!strcmp(a,want))return 8;}
+  int w=strlen(want),l=strlen(n);return w>3&&l>w&&l-w<=4&&!strcmp(n+l-w,want)?5:0;}
+static char P[4][200];static int PN;
+static El match(El m){El k[MAXK],b=0;int c=items(m,k,MAXK),s=0;char t[200];for(int i=0;i<c;i++){title(k[i],t,200);int v=score(t);if(v>s){s=v;b=k[i];snprintf(P[PN],200,"%s",t);}}if(b)PN++;return b;}
+static El byPath(El m,char *path){char tmp[700];snprintf(tmp,700,"%s",path);char *sv=0,*p=strtok_r(tmp,"\x1f",&sv);PN=0;El it=0;
+  while(p&&PN<4){if(it){m=sub(it);if(!m)return 0;}El k[MAXK];int c=items(m,k,MAXK);it=0;char t[200];for(int i=0;i<c;i++){title(k[i],t,200);if(!strcmp(t,p)){it=k[i];break;}}if(!it)return 0;snprintf(P[PN++],200,"%s",p);p=strtok_r(0,"\x1f",&sv);}
+  return it;}
+static El search(El menu){El k[400];int c=items(menu,k,400);char t[200];PN=0;El hit;
+  if(!*maker&&(hit=match(menu)))return hit;
+  for(int pass=0;pass<2;pass++)for(int i=0;i<c;i++){title(k[i],t,200);if(!*t||is(&SKIP,t))continue;int au=is(&AU,t);if((au!=0)!=((*maker!=0)==(pass==0)))continue;if(au&&!*maker)continue;
+    El m=sub(k[i]);if(!m)continue;PN=0;snprintf(P[PN++],200,"%s",t);
+    if(!au){if((hit=match(m)))return hit;continue;}
+    static El q[MAXK];int n=items(m,q,MAXK);char u[200],z[200];
+    for(int near=2;near>=0;near--)for(int j=0;j<n;j++){title(q[j],u,200);norm(u,z,200);if(!*z)continue;int v=!strcmp(z,maker)?2:(strstr(z,maker)||strstr(maker,z))?1:0;if(v!=near)continue;
+      El mm=sub(q[j]);if(!mm)continue;PN=1;snprintf(P[PN++],200,"%s",u);if((hit=match(mm)))return hit;}
+    PN=1;if((hit=match(m)))return hit;}
+  return 0;}
+static El variant(El it,const char *v){El m=sub(it);if(!m)return it;El k[60],first=0;int c=items(m,k,60);char t[100],n[100];
+  for(int i=0;i<c;i++){title(k[i],t,100);norm(t,n,100);if(!*n)continue;if(!first)first=k[i];
+    if((!strcmp(v,"mono")&&!strcmp(n,"mono"))||(!strcmp(v,"stereo")&&(!strcmp(n,"stereo")||!strcmp(n,"estereo")))||(!strcmp(v,"dual")&&(!strncmp(n,"dual",4)||!strncmp(n,"dop",3)||!strncmp(n,"dob",3))))return k[i];}
+  return first?first:it;}
+static void closeMenu(El m){if(m)ax_cancel(m);ax_wait(20);ax_escape();}
+static double T;static void head(int i,const char *st){printf("{\"i\":%d,\"st\":\"%s\",\"ms\":%d",i,st,(int)(ax_ms()-T));}
+static int stop(int i,const char *st){head(i,st);printf("}\n");fflush(stdout);return 1;}
+static int used(Slot *l,int n){int u=0;for(int i=0;i<n;i++)u+=!l[i].empty;return u;}
+
+static int insert(int i,char **f,El *insp){static Slot l[200],a[200];static El k[MAXK];int kind=!strcmp(f[0],"inst")?1:!strcmp(f[0],"midi")?2:0;T=ax_ms();
+  norm(f[2],want,160);norm(f[3],maker,160);
+  if(!*insp&&!inspector(insp))return stop(i,"noinspector");
+  int n=slots(*insp,kind,l,200);if(!n){if(!inspector(insp))return stop(i,"noinspector");n=slots(*insp,kind,l,200);}
+  if(!n)return stop(i,"nostrip");
+  Box ib;if(ax_box(*insp,&ib)&&ib.w>100&&l[0].b.x>ib.x+ib.w/2)return stop(i,"full");
+  int s=pick(l,n);if(s<0)return stop(i,"full");
+  for(int w=0;w<600&&ax_held();w++)ax_wait(5);
+  double tm=ax_ms();ax_clear();ax_press(l[s].el);El m=waitMenu(&l[s],1500);
+  if(!m){Box wb=l[s].b;El at=ax_at(wb.x+wb.w/2,wb.y+wb.h/2);if(!at||ax_same(at,l[s].el)||ax_same(ax_parent(at),l[s].el)){ax_front();ax_wait(30);ax_click(wb.x+wb.w/2,wb.y+wb.h/2);m=waitMenu(&l[s],1500);}}
+  if(!m){ax_escape();return stop(i,"nomenu");}
+  double t2=ax_ms();El it=*f[4]?byPath(m,f[4]):0;if(!it)it=search(m);if(!it){closeMenu(m);return stop(i,"notfound");}
+  it=variant(it,f[1]);double t3=ax_ms();int u=used(l,n);
+  printf("PRESS %d\n",i);fflush(stdout);ax_press(it);
+  // espera o plugin aparecer no canal: é o Logic carregando
+  int ok=0;char nw[160]="";double t4=ax_ms();
+  while(ax_ms()-t4<15000){ax_wait(8);int c=ax_kids(l[s].box,k,MAXK),g=c>0?left(a,grab(l[s].box,kind,a,200,k,c)):0;
+    if(!g){El z;if(inspector(&z)){*insp=z;g=slots(z,kind,a,200);if(!g&&kind){ok=1;break;}}}
+    if(used(a,g)>u){ok=1;if(s<g)snprintf(nw,160,"%s",a[s].name);break;}
+    if(ax_ms()-t4>4000&&!findMenu(&l[s])&&g&&kind)break;}
+  head(i,"ok");printf(",\"ok\":%s,\"menu\":%d,\"busca\":%d,\"carga\":%d,\"nw\":",ok?"true":"false",(int)(t2-tm),(int)(t3-t2),(int)(ax_ms()-t4));esc(nw);printf(",\"path\":[");
+  for(int j=0;j<PN;j++){if(j)putchar(',');esc(P[j]);}printf("]}\n");fflush(stdout);return !ok;}
+
+int main(int argc,char **argv){init();
+  if(argc>1&&!strcmp(argv[1],"ping")){puts("{\"st\":\"pong\"}");return 0;}
+  int r=ax_open();
+  if(argc>1&&!strcmp(argv[1],"probe")){printf("{\"st\":\"%s\"}\n",r==APP_OK?"ok":r==APP_NONE?"nologic":"denied");return 0;}
+  T=ax_ms();if(r!=APP_OK){stop(0,r==APP_NONE?"nologic":"denied");return 0;}
+  ax_front();char line[2048];El insp=0;int i=0;
+  while(fgets(line,sizeof line,stdin)){line[strcspn(line,"\r\n")]=0;char *f[5];char *p=line;for(int j=0;j<5;j++){f[j]=p?p:(char*)"";if(p){char *t=strchr(p,'\t');if(t)*t++=0;p=t;}}
+    if(!*f[2])continue;if(insert(i++,f,&insp))break;}
+  return 0;}

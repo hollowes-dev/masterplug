@@ -1,6 +1,6 @@
 const {_electron}=require('playwright-core'),path=require('path'),fs=require('fs'),http=require('http'),assert=require('assert'),cp=require('child_process'),rel=require('../release');
 (async()=>{const root=path.join(__dirname,'..'),src='/tmp/pusrc',out='/tmp/puout',ud='/tmp/pud';for(const d of [src,out,ud])fs.rmSync(d,{recursive:true,force:true});fs.mkdirSync(src);
- for(const f of ['main.js','preload.js','logic.js','catalog.js','ui','assets'])fs.cpSync(path.join(root,f),path.join(src,f),{recursive:true});
+ for(const f of ['main.js','preload.js','logic.js','catalog.js','ui','assets','bin'])fs.cpSync(path.join(root,f),path.join(src,f),{recursive:true});
  fs.writeFileSync(src+'/ui/index.html',fs.readFileSync(src+'/ui/index.html','utf8').replace('Buscar plugin,','NOVO,'));console.log('pacote',rel(src,out,'1.9.0','Nota um\nNota dois'));
  http.createServer((q,r)=>{try{r.end(fs.readFileSync(out+q.url.split('?')[0]))}catch(e){r.statusCode=404;r.end()}}).listen(8198);
  const env={...process.env,MP_UPDATE_URL:'http://127.0.0.1:8198/',MP_OSA:'/bin/false',MP_AUVAL:'/bin/false'},wait=ms=>new Promise(r=>setTimeout(r,ms));

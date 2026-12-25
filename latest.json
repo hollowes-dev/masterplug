@@ -1,7 +1,7 @@
 {
- "version": "1.1.1",
+ "version": "1.2.0",
  "shell": 1,
- "notes": "A tela principal abre na hora, sem esperar a leitura dos plugins.\nA procura por plugins novos acontece em segundo plano.",
- "file": "master-plug-1.1.1.json.gz",
- "sha256": "83fec46eaded14dc3a114bcd8892a4fe9e2b4793003fa6e9617c5b3107300045"
+ "notes": "Inserção muito mais rápida, com um motor nativo no lugar do AppleScript.\nTela nova para liberar a permissão, já no formato do macOS 27.3.\nO app não apaga mais a própria permissão ao clicar em Liberar.",
+ "file": "master-plug-1.2.0.json.gz",
+ "sha256": "e4cfaa5e00e13a272e162838442a8b1bc0244a48d6f360e992328a679af23c42"
 }

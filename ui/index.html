@@ -2,7 +2,7 @@
 <header><input id="q" type="text" placeholder="Buscar plugin, fabricante ou tipo" aria-label="Buscar plugin" autocomplete="off" spellcheck="false" role="combobox" aria-controls="list" aria-expanded="true"><button id="gear" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
 <div id="find"><nav id="tabs"></nav><div id="list" role="listbox" aria-label="Plugins"></div></div>
 <div id="set" hidden>
- <div class="row"><div><b>Acessibilidade</b><small id="axs"></small></div><button class="btn" id="perm">Liberar</button></div>
+ <div class="row"><div><b>Permissão para controlar o Logic</b><small id="axs"></small></div><button class="btn" id="perm">Liberar</button></div>
  <div class="row"><div><b>Atalho</b><small>Clique e aperte a combinação nova</small></div><button class="btn" id="key"></button></div>
  <div class="row"><div><b>Formato do canal</b><small>Usado quando o Logic oferece mais de um</small></div><select id="var" aria-label="Formato do canal"><option value="auto">Padrão do Logic</option><option value="mono">Mono</option><option value="stereo">Estéreo</option><option value="dual">Dual mono</option></select></div>
  <div class="row"><div><b>Sincronizar com o Logic</b><small id="syn"></small></div><button class="btn" id="sync">Sincronizar</button></div>
@@ -11,6 +11,7 @@
  <div class="row"><div><b>Atualizações</b><small id="ver"></small></div><button class="btn" id="chk">Procurar</button></div>
  <div class="row"><div><b>Diagnóstico</b><small>Salva um arquivo de texto na Mesa, com o Logic aberto</small></div><button class="btn" id="diag">Gerar</button></div>
 </div>
+<div id="perm2" hidden><h3>Libere o Master Plug para controlar o Logic</h3><ol id="steps"></ol><p id="place" hidden>O Master Plug não está na pasta Aplicativos. Mova-o antes de liberar, senão o macOS não o reconhece. <button class="btn" id="mv">Mover para Aplicativos</button></p><div class="acts"><button class="btn go" id="opn">Abrir ajustes do macOS</button><button class="btn" id="rev">Mostrar o app no Finder</button><button class="txt" id="pback">Voltar</button></div><p id="pst" role="status">Aguardando a permissão…</p></div>
 <div id="tray" hidden><div id="chips"></div><form id="cf"><input id="cn" placeholder="Nome da cadeia" aria-label="Nome da cadeia" maxlength="60"><button class="btn" type="submit">Salvar</button><button class="btn go" type="button" id="ins">Inserir cadeia <kbd>⌘↵</kbd></button></form></div>
 <div id="upd" hidden role="status"><b id="updT"></b><button class="txt" id="updN">O que muda</button><button class="btn go" id="updGo"></button><button class="txt" id="updX">Depois</button></div>
 <footer><span id="msg" role="status"></span><span id="keys"><kbd>↵</kbd> inserir <kbd>⇧↵</kbd> pôr na cadeia <kbd>⌘D</kbd> favorito</span></footer>

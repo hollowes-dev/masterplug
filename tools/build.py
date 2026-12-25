@@ -2,7 +2,7 @@
 import subprocess as sp,struct,os,shutil,json,re
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));B='/tmp/mp';os.chdir(R);V=json.load(open('package.json'))['version']
 shutil.rmtree(B,ignore_errors=True);os.makedirs(B+'/src')
-for f in ['boot.js','updater.js','main.js','preload.js','logic.js','catalog.js','ui','assets']:sp.check_call(['cp','-r',f,B+'/src/'])
+for f in ['boot.js','updater.js','main.js','preload.js','logic.js','catalog.js','ui','assets','bin']:sp.check_call(['cp','-r',f,B+'/src/'])
 p=json.load(open('package.json'));p.pop('devDependencies',None);json.dump(p,open(B+'/src/package.json','w'))
 d=b''
 for t,s in [(b'ic07',128),(b'ic08',256),(b'ic09',512),(b'ic10',1024),(b'ic11',32),(b'ic12',64)]:

@@ -32,13 +32,21 @@ async function go(ids,after){if(working||!ids.length)return;working=true;say('')
     if(r.unsure.length)say('Não consegui confirmar no Logic: '+r.unsure.join(', ')+'. Confira o canal.')}catch(e){}finally{working=false}}
 const insert=x=>go(x.chain?x.ids:[x.id]),insertQ=()=>go(queue.map(x=>x.id),()=>{queue=[];tray()});
 function settings(on){$('set').hidden=!on;$('find').hidden=on;$('gear').setAttribute('aria-pressed',on);$('keys').style.visibility=on?'hidden':'';tray();if(on)fill();else $('q').focus()}
-function fill(){$('axs').textContent=S.trusted?'Liberada':'Necessária para inserir plugins no Logic';$('perm').hidden=S.trusted;$('key').textContent=pretty(S.cfg.shortcut);$('var').value=S.cfg.variant;
+function fill(){$('axs').textContent=S.trusted?'Liberada':'Necessária para inserir os plugins';$('perm').hidden=S.trusted;$('key').textContent=pretty(S.cfg.shortcut);$('var').value=S.cfg.variant;
   $('syn').textContent=S.cfg.synced?`${S.cfg.synced} plugins lidos do menu do Logic`:'Lê o menu do Logic para a lista ficar idêntica. Selecione uma faixa antes';$('cnt').textContent=`${S.found} Audio Units encontrados`;$('login').setAttribute('aria-checked',!!S.login)}
 const load=s=>{const cur=view[sel]&&view[sel].id,moved=sel>0||$('q').value;S=s;fill();find();const i=moved?view.findIndex(x=>x.id===cur):-1;if(i>=0){sel=i;mark()}
   if(s.scanning&&!s.found)say('Procurando seus plugins. Na primeira vez pode demorar um pouco.');else if(/^Procurando seus/.test($('msg').textContent))say('')};
-$('q').oninput=()=>{say('');sel=0;settings(false);find()};$('gear').onclick=()=>settings($('set').hidden);
+$('q').oninput=()=>{say('');sel=0;if(!$('perm2').hidden)perm(false);settings(false);find()};$('gear').onclick=()=>{const o=$('set').hidden;if(!$('perm2').hidden)perm(false);settings(o)};
 $('cf').onsubmit=async e=>{e.preventDefault();try{S.cfg.chains=await call('chain',$('cn').value,queue.map(x=>x.id));say(`Cadeia "${$('cn').value.trim()}" salva.`,'ok');$('cn').value='';queue=[];tray();find();$('q').focus()}catch(x){}};$('ins').onclick=insertQ;
-$('perm').onclick=()=>call('perm');$('var').onchange=()=>call('variant',$('var').value);
+let poll=0;
+function steps(){const [a,b]=(S.os||'0').split('.').map(Number),n=a>27||(a===27&&b>=3);
+  const L=n?['Clique em "Abrir ajustes do macOS". Em Privacidade e Segurança, entre em "Ignorar a Proteção do Sistema e dos Apps" (System & App Protection Override).','Clique no botão + e escolha o Master Plug, nos pedidos recentes ou na pasta Aplicativos.','Clique em "Escolher Apps" (Choose Apps), adicione só o Logic Pro e marque para permitir sempre.','Confirme com sua senha ou Touch ID e volte aqui com o Logic aberto.']
+    :['Clique em "Abrir ajustes do macOS". Em Privacidade e Segurança, entre em "'+(a===27?'Controle de Dispositivo e Acesso a Dados':'Acessibilidade')+'".','Ative o Master Plug na lista. Se ele não aparecer, clique no botão + e escolha o app na pasta Aplicativos.','Confirme com sua senha ou Touch ID e volte aqui.'];
+  $('steps').replaceChildren(...L.map(t=>el('li',{textContent:t})));$('place').hidden=!S.place}
+function perm(on){clearInterval(poll);$('perm2').hidden=!on;if(on){$('set').hidden=$('find').hidden=true;$('keys').style.visibility='hidden';$('tray').hidden=true;steps();
+    poll=setInterval(async()=>{const r=await mp.call('access');if(r.ok&&r.ok.trusted&&!$('perm2').hidden){S.trusted=true;call('permDone');perm(false);say('Permissão liberada. Pode inserir os plugins.','ok')}},2500)}
+  else{$('gear').setAttribute('aria-pressed',false);settings(false)}}
+$('perm').onclick=()=>{say('');perm(true)};$('opn').onclick=()=>call('perm').catch(()=>{});$('rev').onclick=()=>call('reveal');$('mv').onclick=()=>call('move').catch(()=>{});$('pback').onclick=()=>{call('permDone');perm(false)};$('var').onchange=()=>call('variant',$('var').value);
 const long=(b,k,m)=>b.onclick=async()=>{b.disabled=true;say(m);try{const r=await call(k);if(r.list)load(r);say(k==='sync'?`${r.cfg.synced} plugins lidos do Logic${r.partial?' (leitura parcial)':''}.`:k==='diag'?'Diagnóstico salvo na Mesa.':'Lista atualizada.','ok')}catch(e){}finally{b.disabled=false}};
 long($('sync'),'sync','Lendo o menu do Logic…');long($('scan'),'rescan','Procurando plugins…');long($('diag'),'diag','Lendo a tela do Logic…');
 $('login').onclick=async()=>{S.login=await call('login',!S.login);fill()};
@@ -49,9 +57,9 @@ addEventListener('keydown',async e=>{
     const m=[e.ctrlKey&&'Control',e.altKey&&'Alt',e.shiftKey&&'Shift',e.metaKey&&'Command'].filter(Boolean),k=/^Key(.)$/.exec(e.code)||/^Digit(.)$/.exec(e.code)||/^(F\d+|Space)$/.exec(e.code);
     if(!k||(!m.length&&!/^F/.test(k[1])))return say('Use uma letra, número ou Espaço junto com ⌃, ⌥ ou ⌘.','bad');rec=false;try{S.cfg.shortcut=await call('shortcut',[...m,k[1]].join('+'));say('Atalho trocado.','ok')}catch(x){}return fill()}
   const cmd=e.metaKey||e.ctrlKey,inQ=e.target===$('q');
-  if(e.key==='Escape'){e.preventDefault();if(!$('set').hidden)settings(false);else if($('q').value){$('q').value='';sel=0;find()}else call('hide');return}
+  if(e.key==='Escape'){e.preventDefault();if(!$('perm2').hidden)$('pback').click();else if(!$('set').hidden)settings(false);else if($('q').value){$('q').value='';sel=0;find()}else call('hide');return}
   if(cmd&&e.key===','){e.preventDefault();return settings($('set').hidden)}
-  if(!$('set').hidden)return;
+  if(!$('set').hidden||!$('perm2').hidden)return;
   if(cmd&&e.key==='Enter'){e.preventDefault();return insertQ()}
   if(!inQ)return;const x=view[sel];
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=Math.max(0,Math.min(view.length-1,sel+(e.key==='ArrowDown'?1:-1)));mark()}
@@ -59,8 +67,8 @@ addEventListener('keydown',async e=>{
   else if(cmd&&e.key.toLowerCase()==='d'&&x){e.preventDefault();fav(x)}
   else if(e.key==='Tab'){e.preventDefault();const i=TABS.findIndex(t=>t[0]===tab);tab=TABS[(i+(e.shiftKey?TABS.length-1:1))%TABS.length][0];sel=0;tabs();find()}
 },true);
-mp.on((k,v)=>{if(k==='show'){S.trusted=v.trusted;if($('set').hidden){$('q').focus();$('q').select()}fill();if(!v.trusted&&!$('msg').textContent)say('Falta liberar a Acessibilidade: abra os ajustes à direita da busca.','bad');else if(v.trusted&&/Acessibilidade/.test($('msg').textContent))say('')}if(k==='settings')settings(true)});
-const NEWS='A tela principal abre na hora. A procura por plugins novos acontece em segundo plano.\nO app espera você soltar as teclas antes de abrir o menu do Logic.';
+mp.on((k,v)=>{if(k==='show'){S.trusted=v.trusted;if($('set').hidden){$('q').focus();$('q').select()}fill();if(v.trusted&&!$('perm2').hidden)perm(false)}if(k==='perm')perm(true);if(k==='settings')settings(true)});
+const NEWS='Inserção muito mais rápida, com um motor nativo no lugar do AppleScript.\nTela nova para liberar a permissão, já no formato do macOS 27.3.\nO app não apaga mais a própria permissão ao clicar em Liberar.';
 let U={state:'idle'},later='';
 function updDraw(u){U=u;const show=['available','downloading','ready','needinstall'].includes(u.state)||u.retry;
   $('ver').textContent=`Versão ${S.version||''}`+({uptodate:', em dia',error:', não consegui procurar agora'}[u.state]||(show&&u.version?`, nova ${u.version} disponível`:''));
@@ -73,4 +81,4 @@ const news=(v,n)=>{$('newsT').textContent='Novidades da versão '+v;$('newsL').r
 $('updN').onclick=()=>news(U.version,U.notes);$('newsOk').onclick=()=>{$('news').hidden=true;$('q').focus()};
 $('chk').onclick=async()=>{$('chk').disabled=true;later='';try{updDraw(await call('updCheck'))}catch(e){}$('chk').disabled=false};
 mp.on((k,v)=>{if(k==='upd')updDraw(v);if(k==='list'){load(v);updDraw(U)}});
-tabs();$('q').focus();call('state').then(async s=>{load(s);await call('ready');updDraw(await call('updState'));if(s.seen!==s.version){news(s.version,NEWS);call('seen')}});
+tabs();$('q').focus();call('state').then(async s=>{load(s);await call('ready');updDraw(await call('updState'));if(!s.trusted)perm(true);if(s.seen!==s.version){news(s.version,NEWS);call('seen')}});
